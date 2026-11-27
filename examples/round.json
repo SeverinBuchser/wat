@@ -1,0 +1,31 @@
+{
+  "title": "Round 1: Session storage",
+  "intro": "Four decisions before I write the auth module.",
+  "questions": [
+    {
+      "id": "store",
+      "title": "Where should sessions live?",
+      "body": "We run 3 app instances behind a load balancer, so in-memory sessions would break on failover.",
+      "suggestion": "Redis, with a 24h TTL. It is already in docker-compose for the job queue."
+    },
+    {
+      "id": "flow",
+      "title": "Is this the login flow you want?",
+      "format": "html",
+      "body": "<svg width='520' height='70' font-family='sans-serif' font-size='13'><g fill='none' stroke='#a277ff'><rect x='2' y='15' width='110' height='36' rx='6'/><rect x='200' y='15' width='110' height='36' rx='6'/><rect x='398' y='15' width='110' height='36' rx='6'/></g><g stroke='#6d6d6d'><line x1='112' y1='33' x2='200' y2='33'/><line x1='310' y1='33' x2='398' y2='33'/></g><g fill='#edecee' text-anchor='middle'><text x='57' y='38'>Login form</text><text x='255' y='38'>Verify + 2FA</text><text x='453' y='38'>Set cookie</text></g></svg><p>The cookie is <code>HttpOnly; Secure; SameSite=Lax</code>.</p>",
+      "suggestion": "Yes, ship this flow."
+    },
+    {
+      "id": "logout",
+      "title": "Should logout end the session on every device?",
+      "options": ["Yes, on every device", "No, only on this device"]
+    },
+    {
+      "id": "events",
+      "title": "Which events should be written to the audit log?",
+      "options": ["Login", "Logout", "Failed login", "Password change"],
+      "multiple": true,
+      "suggestion": "Failed login and password change."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+node_modules/
+.playwright-mcp/
+src-tauri/target/
+src-tauri/gen/

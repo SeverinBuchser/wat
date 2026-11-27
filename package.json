@@ -1,0 +1,13 @@
+{
+  "name": "wat",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Agent-first questioning app: an agent asks a round of questions, you answer in a menu bar app, the agent reads the answers as JSON.",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": { "@tauri-apps/cli": "^2.12.6" },
+  "license": "MIT"
+}
