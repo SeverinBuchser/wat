@@ -1,0 +1,137 @@
+# Builds wat natively on Linux and macOS and attaches the assets to a GitHub release.
+# A tag with a hyphen (v0.1.0-rc.1) makes a pre-release. Run it by hand (workflow_dispatch)
+# to build and smoke-test the assets without releasing them.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, platform: linux }
+          - { os: macos-15, target: aarch64-apple-darwin, platform: macos }
+          - { os: macos-15-intel, target: x86_64-apple-darwin, platform: macos }
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install the Tauri CLI
+        run: npm ci
+
+      # The tag must name the version in Cargo.toml, which is what the binary reports.
+      - name: Check the tag against the version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          test "v$version" = "${{ github.ref_name }}" || { echo "tag ${{ github.ref_name }} isn't v$version"; exit 1; }
+
+      # Through Tauri, which embeds ui/ for release (plain `cargo build` would serve it as in dev).
+      - name: Build
+        id: build
+        run: |
+          if [[ ${{ matrix.platform }} == linux ]]; then
+            npx tauri build --no-bundle
+            echo "built=target/release/wat" >> "$GITHUB_OUTPUT"
+          else
+            npx tauri build --bundles app
+            echo "built=target/release/bundle/macos/wat.app" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package
+        id: package
+        env:
+          STEM: wat-${{ github.ref_type == 'tag' && github.ref_name || github.sha }}-${{ matrix.target }}
+        run: echo "asset=$(packaging/package.sh ${{ matrix.platform }} ${{ steps.build.outputs.built }} "$STEM" dist)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ steps.package.outputs.asset }}
+          if-no-files-found: error
+
+  release:
+    name: Publish the GitHub release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # The install script and self-update check every asset against this file (docs/adr/0004).
+      - name: Checksum the assets
+        working-directory: dist
+        run: |
+          sha256sum -- * > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=()
+          if [[ $TAG == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes "${prerelease[@]}"
+
+  # Installs the release just published with the install script, as a user would, into a throwaway HOME.
+  install:
+    name: Install the release (${{ matrix.os }})
+    needs: release
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v5
+
+      # The binary links WebKitGTK and loads the tray library, as on a desktop system.
+      - name: Install Linux runtime dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 libayatana-appindicator3-1
+
+      - name: Install with install.sh
+        env:
+          WAT_VERSION: ${{ github.ref_name }}
+        run: |
+          export HOME="$(mktemp -d)"
+          bash install.sh
+          "$HOME/.local/bin/wat" --version | tee version.txt
+          test "$(cat version.txt)" = "wat ${WAT_VERSION#v}"
