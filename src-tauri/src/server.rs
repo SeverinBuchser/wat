@@ -1,6 +1,7 @@
 // Local HTTP endpoint for agents: POST /round holds the request open until the user submits.
 use crate::round::{parse_round, Answers, Round};
 use std::io::Read;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use tauri::AppHandle;
 use tiny_http::{Method, Request, Response, Server};
@@ -12,9 +13,9 @@ pub struct Pending {
     pub reply: mpsc::Sender<Result<Answers, String>>,
 }
 
-/// The one round waiting for answers. A new round replaces it.
+/// Every round waiting for answers, oldest first. Each one is a tab in the window.
 #[derive(Default)]
-pub struct Inbox(pub Mutex<Option<Pending>>);
+pub struct Inbox(pub Mutex<Vec<Pending>>);
 
 pub fn serve(app: AppHandle, inbox: Arc<Inbox>) {
     let server = match Server::http(("127.0.0.1", PORT)) {
@@ -52,14 +53,14 @@ fn receive(req: &mut Request, app: &AppHandle, inbox: &Inbox) -> (u16, String) {
         Ok(r) => r,
         Err(e) => return (400, e),
     };
-    round.id = format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis());
-    let count = round.questions.len();
+    // The time keeps ids (and the UI's saved drafts) unique across restarts; the counter, within one millisecond.
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
+    round.id = format!("{ms:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let (reply, answers) = mpsc::channel();
-    if let Some(old) = inbox.0.lock().unwrap().replace(Pending { round, reply }) {
-        let _ = old.reply.send(Err("superseded by a newer round".into()));
-    }
-    crate::show_round(app, count);
-    // shortcut: if the agent disconnects, the round stays open until answered or replaced; fine for one user.
+    inbox.0.lock().unwrap().push(Pending { round, reply });
+    crate::show_round(app);
+    // shortcut: if the agent disconnects, its tab stays until the user answers or closes it; fine for one user.
     match answers.recv() {
         Ok(Ok(a)) => (200, serde_json::to_string_pretty(&a).unwrap()),
         Ok(Err(e)) => (409, e),

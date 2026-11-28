@@ -69,13 +69,16 @@ wat round.json        # or: cat round.json | wat -
 
 - Closing the window only hides it. To quit, use **Quit wat** in the menu bar icon's menu.
 - Drafts survive closing the window.
-- If a new round arrives while one is still open, the new round replaces it, and the old
-  `wat` call fails.
+- Several rounds can be open at once, one tab each, labelled with the agent's repo and
+  branch (`source` in the round, filled in by `wat` when absent). A new round opens a
+  tab without taking you away from the one you're answering.
+- Closing a tab (×) drops that round without answering: its `wat` call prints
+  `Abandoned: …` instead of the answers.
 
 | Exit code | Meaning                                                                     |
 |-----------|-----------------------------------------------------------------------------|
-| 0         | Submitted. The answers are on stdout.                                       |
-| 1         | The app couldn't be reached, or the round was replaced (message on stderr). |
+| 0         | Done: the answers as JSON on stdout, or `Abandoned: …` if the user closed the round. |
+| 1         | The app couldn't be reached or quit (message on stderr).                    |
 | 2         | Bad usage or invalid round file (message on stderr).                        |
 
 ## Input format: a round
@@ -116,6 +119,7 @@ wat round.json        # or: cat round.json | wat -
 | Field                    | Required | Notes |
 |--------------------------|----------|-------|
 | `title`, `intro`         | no       | Round heading and plain-text lead-in. |
+| `source`                 | no       | Tab label. `wat` sets it to `repo · branch` of the current directory when absent. |
 | `questions[].id`         | yes      | Unique within the round. The matching answer comes back under this id. |
 | `questions[].title`      | yes      | The question itself, in one line. |
 | `questions[].body`       | no       | Context for the question. |

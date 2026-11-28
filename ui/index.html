@@ -13,7 +13,21 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; }
-  main { max-width: 820px; margin: 0 auto; padding: 32px 20px 120px; }
+  main { max-width: 820px; margin: 0 auto; padding: 84px 20px 120px; }
+  /* Tab strip, after akshually: one tab per open round, the active one raised. */
+  nav { position: fixed; top: 0; left: 0; right: 0; z-index: 1; display: flex; align-items: center; gap: 4px; padding: 6px 10px; background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .brand { background: var(--purple); color: var(--bg); font: 600 13px ui-monospace, monospace; border-radius: 8px; padding: 4px 12px; }
+  .count { color: var(--muted); font-size: 13px; padding: 0 12px 0 6px; margin-right: 4px; border-right: 1px solid var(--line); white-space: nowrap; }
+  .tab { display: flex; align-items: center; border: 1px solid transparent; border-radius: 8px; color: var(--muted); white-space: nowrap; }
+  .tab:hover { color: var(--fg); }
+  .tab[aria-selected="true"] { background: var(--panel); border-color: var(--line); color: var(--fg); }
+  .tab .label { border: 0; color: inherit; padding: 5px 4px 5px 12px; display: flex; gap: 8px; align-items: baseline; }
+  .tab .label:focus-visible { outline: 1px solid var(--purple); }
+  .tab .left { font: 12px ui-monospace, monospace; color: var(--orange); }
+  .tab .left.zero { color: var(--green); }
+  .tab .close { border: 0; padding: 0 10px 0 6px; color: var(--muted); visibility: hidden; }
+  .tab:hover .close, .tab[aria-selected="true"] .close, .tab .close:focus-visible { visibility: visible; }
+  .tab .close:hover, .tab .close[data-armed] { color: var(--red); }
   h1 { color: var(--purple); font-size: 22px; margin: 0 0 6px; }
   .intro { color: var(--muted); white-space: pre-wrap; margin: 0 0 24px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 8px; padding: 18px 20px; margin-bottom: 16px; }
@@ -38,6 +52,7 @@
   button.approve { color: var(--green); border-color: var(--green); }
   .hint { color: var(--muted); font-size: 12px; align-self: center; margin-left: auto; }
   footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 14px 20px; display: flex; justify-content: center; gap: 16px; align-items: center; }
+  footer[hidden] { display: none; } /* display: flex above would override the hidden attribute */
   footer button { background: var(--purple); color: var(--bg); border: 0; font-weight: 600; padding: 8px 22px; }
   footer button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   footer button:disabled { background: var(--line); color: var(--muted); cursor: not-allowed; }
@@ -47,7 +62,8 @@
 </style>
 </head>
 <body>
-<main id="main"><p class="waiting">Waiting for the agent…</p></main>
+<nav id="tabs" role="tablist" aria-label="Open rounds"><span class="brand">wat</span><span class="count" id="count">0 open</span></nav>
+<main id="main"><p class="waiting" id="empty">Waiting for the agent…</p></main>
 <footer id="footer" hidden>
   <span class="progress" id="progress"></span>
   <button id="submit" disabled>Submit</button>
@@ -68,35 +84,68 @@
   </article>
 </template>
 
+<template id="tab">
+  <div class="tab" role="tab" aria-selected="false">
+    <button class="label"><span class="name"></span><span class="left"></span></button>
+    <button class="close" aria-label="Close this round without answering" title="Close without answering">×</button>
+  </div>
+</template>
+
 <script>
 const $ = (s, el = document) => el.querySelector(s);
-const main = $('#main'), footer = $('#footer'), submit = $('#submit');
+const main = $('#main'), footer = $('#footer'), submit = $('#submit'), tabs = $('#tabs'), empty = $('#empty');
 const CHIPS = { approved: '✓ approved', answer: '✓ answered', selected: '✓ selected' };
 // Rendered without scripts, but same-origin so we can size the frame to its content.
 const FRAME_CSS = '<style>body{margin:0;background:#1c1b22;color:#edecee;font:15px/1.55 ui-sans-serif,system-ui,sans-serif}a{color:#82e2ff}code,pre{font-family:ui-monospace,monospace;color:#61ffca}table{border-collapse:collapse}td,th{border:1px solid #29263c;padding:4px 8px}</style>';
-let round = null, state = {};
+// One view per open round: its own section, so switching tabs keeps typed text and scroll position.
+const views = new Map(); // round id -> { round, state, el, tab }
+let active = null;
 
-const save = () => localStorage.setItem('wat:' + round.id, JSON.stringify(state));
-
-function waiting(msg) {
-  footer.hidden = true;
-  main.innerHTML = `<p class="waiting">${msg}</p>`;
-}
+const save = (v) => localStorage.setItem('wat:' + v.round.id, JSON.stringify(v.state));
+const answered = (v) => v.round.questions.filter((q) => v.state[q.id]).length;
 
 function paint() {
-  const done = round.questions.filter((q) => state[q.id]).length;
-  $('#progress').textContent = `${done}/${round.questions.length} answered`;
-  submit.disabled = done !== round.questions.length;
+  $('#count').textContent = `${views.size} open`;
+  for (const v of views.values()) {
+    const left = v.round.questions.length - answered(v), el = $('.left', v.tab);
+    el.textContent = left ? `${left} left` : 'ready';
+    el.classList.toggle('zero', !left);
+  }
+  footer.hidden = !active;
+  empty.hidden = !!active;
+  if (!active) return;
+  const done = answered(active);
+  $('#progress').textContent = `${done}/${active.round.questions.length} answered`;
+  submit.disabled = done !== active.round.questions.length;
 }
 
-function render(r) {
-  round = r;
-  state = JSON.parse(localStorage.getItem('wat:' + r.id) || '{}');
-  for (const id in state) if (!CHIPS[state[id].kind]) delete state[id]; // drafts saved by older versions
-  main.innerHTML = '';
-  document.title = r.title ? `wat · ${r.title}` : 'wat';
-  if (r.title) main.append(Object.assign(document.createElement('h1'), { textContent: r.title }));
-  if (r.intro) main.append(Object.assign(document.createElement('p'), { className: 'intro', textContent: r.intro }));
+function select(v) {
+  active = v;
+  for (const w of views.values()) {
+    w.el.hidden = w !== v;
+    w.tab.setAttribute('aria-selected', w === v);
+  }
+  document.title = v?.round.title ? `wat · ${v.round.title}` : 'wat';
+  paint();
+  if (v) focusNext(v, -1);
+}
+
+function drop(v, message) {
+  localStorage.removeItem('wat:' + v.round.id);
+  v.el.remove();
+  v.tab.remove();
+  views.delete(v.round.id);
+  if (active === v) select(views.values().next().value ?? null);
+  else paint(); // closing a background tab still updates the open count
+  if (!active && message) empty.innerHTML = message;
+}
+
+function open(r) {
+  const v = { round: r, el: document.createElement('section') };
+  v.state = JSON.parse(localStorage.getItem('wat:' + r.id) || '{}');
+  for (const id in v.state) if (!CHIPS[v.state[id].kind]) delete v.state[id]; // drafts saved by older versions
+  if (r.title) v.el.append(Object.assign(document.createElement('h1'), { textContent: r.title }));
+  if (r.intro) v.el.append(Object.assign(document.createElement('p'), { className: 'intro', textContent: r.intro }));
 
   r.questions.forEach((q, i) => {
     const card = $('#card').content.firstElementChild.cloneNode(true);
@@ -126,7 +175,8 @@ function render(r) {
       ta.placeholder = 'Optional note, or your own answer instead…';
       for (const o of q.options) {
         const label = document.createElement('label'), input = document.createElement('input');
-        Object.assign(input, { type: q.multiple ? 'checkbox' : 'radio', name: q.id, value: o, checked: !!state[q.id]?.selected?.includes(o) });
+        // Radio names are per round, so two open rounds with the same question id don't share a group.
+        Object.assign(input, { type: q.multiple ? 'checkbox' : 'radio', name: `${r.id}:${q.id}`, value: o, checked: !!v.state[q.id]?.selected?.includes(o) });
         label.append(input, o);
         opts.append(label);
       }
@@ -134,7 +184,7 @@ function render(r) {
     const picked = () => [...card.querySelectorAll('.options input:checked')].map((el) => el.value);
 
     const show = () => {
-      const s = state[q.id];
+      const s = v.state[q.id];
       card.classList.toggle('done', !!s);
       chip.textContent = s ? CHIPS[s.kind] : '';
       paint();
@@ -143,12 +193,12 @@ function render(r) {
       const text = ta.value.trim(), selected = picked();
       if (kind === 'answer' && selected.length) kind = 'selected';
       if (kind === 'answer' && !text) return ta.focus();
-      state[q.id] = kind === 'approved' ? { kind, text: '' } : kind === 'selected' ? { kind, text, selected } : { kind, text };
-      save();
+      v.state[q.id] = kind === 'approved' ? { kind, text: '' } : kind === 'selected' ? { kind, text, selected } : { kind, text };
+      save(v);
       show();
-      focusNext(i);
+      focusNext(v, i);
     };
-    if (state[q.id]?.kind !== 'approved') ta.value = state[q.id]?.text ?? '';
+    if (v.state[q.id]?.kind !== 'approved') ta.value = v.state[q.id]?.text ?? '';
     $('.approve', card)?.addEventListener('click', () => set('approved'));
     $('.answer', card).addEventListener('click', () => set('answer'));
     card.addEventListener('keydown', (e) => {
@@ -156,20 +206,42 @@ function render(r) {
       e.preventDefault();
       set(!ta.value.trim() && !picked().length && q.suggestion !== undefined ? 'approved' : 'answer');
     });
-    main.append(card);
-    show();
+    v.el.append(card);
+    card.classList.toggle('done', !!v.state[q.id]);
+    chip.textContent = v.state[q.id] ? CHIPS[v.state[q.id].kind] : '';
   });
-  footer.hidden = false;
-  focusNext(-1);
+
+  v.tab = $('#tab').content.firstElementChild.cloneNode(true);
+  $('.name', v.tab).textContent = r.source || r.title || 'round';
+  v.tab.title = [r.source, r.title].filter(Boolean).join(' — ');
+  $('.label', v.tab).addEventListener('click', () => select(v));
+  // Two-click confirm: the Tauri webview ignores window.confirm (it returns false), so ask on the button itself.
+  const close = $('.close', v.tab), reset = () => { close.textContent = '×'; delete close.dataset.armed; };
+  close.addEventListener('mouseleave', reset);
+  close.addEventListener('blur', reset);
+  close.addEventListener('click', async () => {
+    if (!close.dataset.armed) {
+      close.dataset.armed = '1';
+      close.textContent = 'Close?';
+      return;
+    }
+    await invoke('close_round', { roundId: r.id });
+    drop(v, 'Round closed. Waiting for the agent…');
+  });
+  v.el.hidden = true;
+  tabs.append(v.tab);
+  main.append(v.el);
+  views.set(r.id, v);
+  return v;
 }
 
 // Focus the next unanswered question after `from` (wrapping), or Submit when all are done.
-function focusNext(from) {
-  const qs = round.questions, n = qs.length;
+function focusNext(v, from) {
+  const qs = v.round.questions, n = qs.length;
   for (let k = 1; k <= n; k++) {
     const j = (from + k + n) % n;
-    if (!state[qs[j].id]) {
-      const card = main.querySelectorAll('.card')[j];
+    if (!v.state[qs[j].id]) {
+      const card = v.el.querySelectorAll('.card')[j];
       $('textarea', card).focus({ preventScroll: true });
       return card.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
@@ -180,22 +252,25 @@ function focusNext(from) {
 const { invoke } = window.__TAURI__.core;
 
 submit.addEventListener('click', async () => {
+  const v = active;
   submit.disabled = true;
-  const answers = round.questions.map((q) => ({ id: q.id, ...state[q.id] }));
+  const answers = v.round.questions.map((q) => ({ id: q.id, ...v.state[q.id] }));
   try {
-    await invoke('submit', { roundId: round.id, answers });
+    await invoke('submit', { roundId: v.round.id, answers });
   } catch (e) {
     alert('Submit failed: ' + e); // answers stay in localStorage, so nothing is lost
     return paint();
   }
-  localStorage.removeItem('wat:' + round.id);
-  round = null;
-  waiting('<strong>Submitted.</strong> The agent is processing your answers. The next round appears here.');
+  drop(v, '<strong>Submitted.</strong> The agent is processing your answers. The next round appears here.');
 });
 
+// Sync the tabs with the app: add new rounds, drop ones the app no longer holds. A new round doesn't steal focus from the one you're answering.
 const load = async () => {
-  const r = await invoke('current_round');
-  if (r && r.id !== round?.id) render(r);
+  const rounds = await invoke('rounds');
+  for (const v of [...views.values()]) if (!rounds.some((r) => r.id === v.round.id)) drop(v);
+  const added = rounds.filter((r) => !views.has(r.id)).map(open);
+  if (!active) select(added[0] ?? null);
+  else paint();
 };
 window.__TAURI__.event.listen('round', load);
 load();

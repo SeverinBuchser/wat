@@ -19,7 +19,7 @@ fn main() {
     let inbox = Arc::new(Inbox::default());
     tauri::Builder::default()
         .manage(inbox.clone())
-        .invoke_handler(tauri::generate_handler![current_round, submit])
+        .invoke_handler(tauri::generate_handler![rounds, submit, close_round])
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory); // menu bar only, no Dock icon
@@ -59,25 +59,38 @@ fn main() {
 }
 
 #[tauri::command]
-fn current_round(inbox: State<Arc<Inbox>>) -> Option<Round> {
-    inbox.0.lock().unwrap().as_ref().map(|p| p.round.clone())
+fn rounds(inbox: State<Arc<Inbox>>) -> Vec<Round> {
+    inbox.0.lock().unwrap().iter().map(|p| p.round.clone()).collect()
 }
 
 #[tauri::command]
 fn submit(app: AppHandle, inbox: State<Arc<Inbox>>, round_id: String, answers: Vec<Answer>) -> Result<(), String> {
-    let mut slot = inbox.0.lock().unwrap();
-    let pending = slot.as_ref().filter(|p| p.round.id == round_id).ok_or("this round is no longer waiting for answers")?;
-    let out = check_answers(&pending.round, answers)?;
-    let _ = slot.take().unwrap().reply.send(Ok(out));
-    set_badge(&app, 0);
-    if let Some(w) = app.get_webview_window("main") {
+    let mut list = inbox.0.lock().unwrap();
+    let i = list.iter().position(|p| p.round.id == round_id).ok_or("this round is no longer waiting for answers")?;
+    let out = check_answers(&list[i].round, answers)?;
+    let _ = list.remove(i).reply.send(Ok(out));
+    let empty = list.is_empty();
+    drop(list); // set_badge locks the inbox too
+    set_badge(&app);
+    if let Some(w) = app.get_webview_window("main").filter(|_| empty) {
         let _ = w.hide();
     }
     Ok(())
 }
 
-pub fn show_round(app: &AppHandle, questions: usize) {
-    set_badge(app, questions);
+/// The user closed a tab without answering: the agent's `wat` call prints `Abandoned: …`.
+#[tauri::command]
+fn close_round(app: AppHandle, inbox: State<Arc<Inbox>>, round_id: String) {
+    let mut list = inbox.0.lock().unwrap();
+    if let Some(i) = list.iter().position(|p| p.round.id == round_id) {
+        let _ = list.remove(i).reply.send(Err("the user closed this Round without answering".into()));
+    }
+    drop(list);
+    set_badge(&app);
+}
+
+pub fn show_round(app: &AppHandle) {
+    set_badge(app);
     let _ = app.emit("round", ());
     show_window(app);
 }
@@ -90,7 +103,9 @@ fn show_window(app: &AppHandle) {
     }
 }
 
-fn set_badge(app: &AppHandle, questions: usize) {
+/// The tray shows how many questions are open across all rounds.
+fn set_badge(app: &AppHandle) {
+    let questions: usize = app.state::<Arc<Inbox>>().0.lock().unwrap().iter().map(|p| p.round.questions.len()).sum();
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_title((questions > 0).then(|| questions.to_string()));
     }

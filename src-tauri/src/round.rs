@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 pub struct Round {
     #[serde(default)]
     pub id: String,
+    /// The tab label, e.g. "wat · main". The CLI fills it from the agent's git repo when absent.
+    pub source: Option<String>,
     pub title: Option<String>,
     pub intro: Option<String>,
     pub questions: Vec<Question>,

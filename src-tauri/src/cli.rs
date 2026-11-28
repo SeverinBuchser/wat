@@ -20,6 +20,13 @@ pub fn run(args: &[String]) -> i32 {
         Ok(b) => b,
         Err(e) => return fail(2, &format!("cannot read {path}: {e}")),
     };
+    let body = match serde_json::from_str(&body) {
+        Ok(serde_json::Value::Object(mut round)) => {
+            round.entry("source").or_insert_with(|| source().into());
+            serde_json::Value::Object(round).to_string()
+        }
+        _ => body, // the app reports what's wrong with it
+    };
     let mut stream = match connect() {
         Ok(s) => s,
         Err(e) => return fail(1, &e),
@@ -39,8 +46,27 @@ pub fn run(args: &[String]) -> i32 {
             0
         }
         Some("400") => fail(2, &format!("invalid questions: {answer}")),
+        // The user closed the tab. Like akshually: exit 0, the first line says how it ended.
+        Some("409") => {
+            println!("Abandoned: {answer}");
+            0
+        }
         None => fail(1, "the wat app quit before the round was submitted"),
         _ => fail(1, answer),
+    }
+}
+
+/// "repo · branch" of the current git checkout, or the folder name outside one.
+fn source() -> String {
+    let git = |args: &[&str]| {
+        let out = Command::new("git").args(args).stderr(Stdio::null()).output().ok().filter(|o| o.status.success())?;
+        Some(String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|s| !s.is_empty())
+    };
+    let dir = git(&["rev-parse", "--show-toplevel"]).map(std::path::PathBuf::from).or_else(|| std::env::current_dir().ok());
+    let name = dir.and_then(|d| d.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_else(|| "wat".into());
+    match git(&["branch", "--show-current"]) {
+        Some(branch) => format!("{name} · {branch}"),
+        None => name,
     }
 }
 
