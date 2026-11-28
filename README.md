@@ -55,7 +55,8 @@ The app is unsigned. The first time you open it from Finder, right-click it, cho
 wat round.json        # or: cat round.json | wat -
 ```
 
-1. The menu bar icon shows how many questions are waiting, and the window opens.
+1. The menu bar icon shows how many questions are waiting, and the window opens. If wat
+   isn't the focused window, a notification (with sound) tells you a round arrived.
 2. Each question can be answered in one of two ways:
    - **Approve suggestion**: accepts the agent's suggested answer (only shown when the
      question has a suggestion). Shortcut: ⌘/Ctrl+Enter on an unanswered question.

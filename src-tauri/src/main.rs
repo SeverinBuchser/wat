@@ -18,6 +18,7 @@ fn main() {
 
     let inbox = Arc::new(Inbox::default());
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .manage(inbox.clone())
         .invoke_handler(tauri::generate_handler![rounds, submit, close_round])
         .setup(move |app| {
@@ -89,10 +90,23 @@ fn close_round(app: AppHandle, inbox: State<Arc<Inbox>>, round_id: String) {
     set_badge(&app);
 }
 
-pub fn show_round(app: &AppHandle) {
+pub fn show_round(app: &AppHandle, round: &Round) {
     set_badge(app);
+    notify(app, round);
     let _ = app.emit("round", ());
     show_window(app);
+}
+
+/// A round showing up behind your editor is easy to miss, so ping unless wat already has focus.
+fn notify(app: &AppHandle, round: &Round) {
+    use tauri_plugin_notification::NotificationExt;
+    if app.get_webview_window("main").and_then(|w| w.is_focused().ok()).unwrap_or(false) {
+        return;
+    }
+    let n = round.questions.len();
+    let title = round.source.as_deref().or(round.title.as_deref()).unwrap_or("wat");
+    let body = format!("{n} question{} waiting", if n == 1 { "" } else { "s" });
+    let _ = app.notification().builder().title(title).body(body).sound("Ping").show();
 }
 
 fn show_window(app: &AppHandle) {

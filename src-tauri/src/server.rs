@@ -58,8 +58,8 @@ fn receive(req: &mut Request, app: &AppHandle, inbox: &Inbox) -> (u16, String) {
     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
     round.id = format!("{ms:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let (reply, answers) = mpsc::channel();
-    inbox.0.lock().unwrap().push(Pending { round, reply });
-    crate::show_round(app);
+    inbox.0.lock().unwrap().push(Pending { round: round.clone(), reply });
+    crate::show_round(app, &round);
     // shortcut: if the agent disconnects, its tab stays until the user answers or closes it; fine for one user.
     match answers.recv() {
         Ok(Ok(a)) => (200, serde_json::to_string_pretty(&a).unwrap()),
