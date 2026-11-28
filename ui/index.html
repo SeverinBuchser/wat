@@ -50,7 +50,8 @@
   button { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 14px; font: inherit; cursor: pointer; }
   button:hover { border-color: var(--purple); }
   button.approve { color: var(--green); border-color: var(--green); }
-  .hint { color: var(--muted); font-size: 12px; align-self: center; margin-left: auto; }
+  .approved button.approve { background: var(--green); color: var(--bg); }
+  .actions .approve { margin-left: auto; }
   footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 14px 20px; display: flex; justify-content: center; gap: 16px; align-items: center; }
   footer[hidden] { display: none; } /* display: flex above would override the hidden attribute */
   footer button { background: var(--purple); color: var(--bg); border: 0; font-weight: 600; padding: 8px 22px; }
@@ -78,8 +79,6 @@
     <textarea rows="3" placeholder="Type your answer, or a question for the agent…" aria-label="Answer or question"></textarea>
     <div class="actions">
       <button class="approve">Approve suggestion</button>
-      <button class="answer">Answer</button>
-      <span class="hint">⌘/Ctrl+Enter = Answer (empty = Approve)</span>
     </div>
   </article>
 </template>
@@ -163,7 +162,7 @@ function open(r) {
       body.append(frame);
     } else body.textContent = q.body;
 
-    if (q.suggestion === undefined) {
+    if (!q.suggestion) {
       $('.suggestion', card).remove();
       $('.approve', card).remove();
     } else $('.suggestion .text', card).textContent = q.suggestion;
@@ -186,28 +185,39 @@ function open(r) {
     const show = () => {
       const s = v.state[q.id];
       card.classList.toggle('done', !!s);
+      card.classList.toggle('approved', s?.kind === 'approved');
       chip.textContent = s ? CHIPS[s.kind] : '';
       paint();
     };
-    const set = (kind) => {
+    // Typing or picking records the answer as you go; clearing it un-answers the question.
+    const update = () => {
       const text = ta.value.trim(), selected = picked();
-      if (kind === 'answer' && selected.length) kind = 'selected';
-      if (kind === 'answer' && !text) return ta.focus();
-      v.state[q.id] = kind === 'approved' ? { kind, text: '' } : kind === 'selected' ? { kind, text, selected } : { kind, text };
+      if (selected.length) v.state[q.id] = { kind: 'selected', text, selected };
+      else if (text) v.state[q.id] = { kind: 'answer', text };
+      else if (v.state[q.id]?.kind !== 'approved') delete v.state[q.id];
+      save(v);
+      show();
+    };
+    const approve = () => {
+      ta.value = '';
+      card.querySelectorAll('.options input').forEach((el) => (el.checked = false));
+      v.state[q.id] = { kind: 'approved', text: '' };
       save(v);
       show();
       focusNext(v, i);
     };
     if (v.state[q.id]?.kind !== 'approved') ta.value = v.state[q.id]?.text ?? '';
-    $('.approve', card)?.addEventListener('click', () => set('approved'));
-    $('.answer', card).addEventListener('click', () => set('answer'));
+    card.addEventListener('input', update);
+    $('.approve', card)?.addEventListener('click', approve);
     card.addEventListener('keydown', (e) => {
       if (!(e.metaKey || e.ctrlKey) || e.key !== 'Enter') return;
       e.preventDefault();
-      set(!ta.value.trim() && !picked().length && q.suggestion !== undefined ? 'approved' : 'answer');
+      if (!v.state[q.id] && q.suggestion) approve();
+      else focusNext(v, i);
     });
     v.el.append(card);
     card.classList.toggle('done', !!v.state[q.id]);
+    card.classList.toggle('approved', v.state[q.id]?.kind === 'approved');
     chip.textContent = v.state[q.id] ? CHIPS[v.state[q.id].kind] : '';
   });
 

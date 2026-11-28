@@ -58,12 +58,11 @@ wat round.json        # or: cat round.json | wat -
 1. The menu bar icon shows how many questions are waiting, and the window opens.
 2. Each question can be answered in one of two ways:
    - **Approve suggestion**: accepts the agent's suggested answer (only shown when the
-     question has a suggestion).
-   - **Answer**: sends what you typed in the input field (shortcut: ⌘/Ctrl+Enter). It can
-     also be a question back to the agent. On a question with options, it sends the picked
-     options (radio buttons for single select, checkboxes for multiple select), with the
-     typed text as an optional note. With nothing picked, the typed text is sent as a
-     free answer.
+     question has a suggestion). Shortcut: ⌘/Ctrl+Enter on an unanswered question.
+   - **Type or pick**: what you type is recorded as you go. It can also be a question back
+     to the agent. On a question with options, picking sends the picked options (radio
+     buttons for single select, checkboxes for multiple select), with the typed text as an
+     optional note. With nothing picked, the typed text is sent as a free answer.
 3. **Submit** becomes active once every question has a response. The window hides, and
    `wat` prints the answers and exits with code 0.
 
