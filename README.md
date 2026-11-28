@@ -125,6 +125,7 @@ wat round.json        # or: cat round.json | wat -
 | `questions[].body`       | no       | Context for the question. |
 | `questions[].format`     | no       | `"text"` (default): shown as-is, line breaks kept. `"html"`: rendered for visual questions such as SVG diagrams, tables, code or images. Scripts don't run (sandboxed iframe). |
 | `questions[].suggestion` | no       | Your proposed answer. When it is set, the question gets an **Approve** button. |
+| `questions[].previously` | no       | When re-asking: what the user answered last round. Shown above the question as "You said", so your reply in `body` reads in context. |
 | `questions[].options`    | no       | Choices to pick from: non-empty, unique strings. Shown as radio buttons (single select). |
 | `questions[].multiple`   | no       | `true` shows `options` as checkboxes (multiple select). Default `false`. Needs `options`. |
 
@@ -154,7 +155,8 @@ See [`examples/round.json`](examples/round.json).
 
 ## Instructions for the agent
 
-Paste this into your agent's instructions (AGENTS.md, CLAUDE.md, or a skill):
+The full agent skill lives in [`skills/wat/SKILL.md`](skills/wat/SKILL.md). For a shorter
+version, paste this into your agent's instructions (AGENTS.md, CLAUDE.md, or a skill):
 
 > When you have several questions for the user, ask them with `wat` instead of in chat.
 > Write a round to a JSON file and run `wat <file>` as a background command (it blocks
@@ -166,7 +168,8 @@ Paste this into your agent's instructions (AGENTS.md, CLAUDE.md, or a skill):
 > - Treat `approved` and `selected` as decisions (read the note in `text`, if any). Read each `answer`: it is a decision, or a question
 >   back to you.
 > - For each question back to you, answer it in the next round: re-ask the original question, put
->   your reply in the `body`, and update the `suggestion` if your view changed.
+>   the user's words in `previously`, your reply in the `body`, and update the `suggestion` if
+>   your view changed.
 > - Run another round if new questions came up. Stop when nothing is open.
 
 ## Development

@@ -20,6 +20,8 @@ pub struct Question {
     #[serde(default)]
     pub format: Format,
     pub suggestion: Option<String>,
+    /// What the user said last round when this question is re-asked, shown above the agent's reply.
+    pub previously: Option<String>,
     /// Choices shown as radio buttons, or checkboxes when `multiple` is set.
     pub options: Option<Vec<String>>,
     #[serde(default)]
