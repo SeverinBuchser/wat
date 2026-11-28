@@ -80,6 +80,12 @@ Read [`GLOSSARY.md`](GLOSSARY.md) and the ADRs in [`docs/adr/`](docs/adr/) first
 - **Tests may `unwrap()`.** Give `expect` and `assert!` messages that say what went wrong: `assert!(child.try_wait().unwrap().is_none(), "wat returned before the user acted")`.
 - **A bug fix starts with a failing test** at the seam where the bug shows.
 
+## Commits
+
+- **Write commit titles as [Conventional Commits](https://www.conventionalcommits.org/)**: `fix: fit HTML Questions to their card`. release-please reads them to choose the next version and write `CHANGELOG.md`. A `fix:` bumps the patch version and a `feat:` the minor one. While wat is below 1.0, a breaking change (`feat!:` or a `BREAKING CHANGE:` footer) also bumps the minor version. Other types (`docs:`, `test:`, `ci:`, `refactor:`, `chore:`) don't make a release.
+- **Squash-merge pull requests** with a conventional title, so each change lands on `main` as one commit that release-please can read.
+- **Don't bump the version by hand.** Merging release-please's Release PR does that.
+
 ## Enforced by tooling
 
 CI (`.github/workflows/ci.yml`) runs these, and any warning fails the build:
