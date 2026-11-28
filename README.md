@@ -241,7 +241,7 @@ crates/wat-testkit           fixtures shared by the tests
 packaging/                   release packaging and the install script's tests
 ```
 
-Read [`CODING_STANDARDS.md`](CODING_STANDARDS.md) before you change code, and [`GLOSSARY.md`](GLOSSARY.md) and [`docs/adr/`](docs/adr/) for the terms and decisions. To release, bump `version` in `Cargo.toml` and push a `v<version>` tag: the release workflow builds, publishes and installs it.
+Read [`CODING_STANDARDS.md`](CODING_STANDARDS.md) before you change code, and [`GLOSSARY.md`](GLOSSARY.md) and [`docs/adr/`](docs/adr/) for the terms and decisions. To release, merge the Release PR that release-please keeps open: it bumps the version and `CHANGELOG.md` from the Conventional Commits since the last release, and the release workflow then builds, publishes and installs it. For a pre-release, set `version` in `Cargo.toml` to it (`0.2.0-rc.1`) and push a matching tag (`v0.2.0-rc.1`).
 
 ## License
 
