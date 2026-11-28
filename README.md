@@ -1,53 +1,89 @@
+<p align="center"><img src="packaging/icons/hicolor/256x256/apps/wat.png" alt="wat's icon" width="128" height="128"></p>
+
 # wat
 
-An agent-first questioning app. When an agent has many questions for you (a grilling
-session, a design review, a spec interview), it sends them to wat as a round. wat lives
-in your menu bar. When a round arrives, it opens a window styled with the Aura Dark theme.
-You answer the questions and click **Submit**, and the agent gets your answers as JSON.
+An agent-first questioning app.
+
+When an agent has several questions for you (a grilling session, a design review, a spec interview), it sends them to wat as a round. wat lives in your menu bar: you answer in its window, and the agent gets your answers as JSON. Questions can carry HTML, so an agent can ask about a diagram, a table or code.
 
 ```
 agent ──round.json──▶ wat (CLI) ──▶ wat (menu bar app) ──▶ you
 agent ◀──answers JSON── wat (CLI) ◀──────── Submit ──────── you
 ```
 
-## Stack
-
-- **Tauri 2.** A Rust shell around one plain HTML/CSS/JS page (`ui/index.html`). The app
-  is about 10 MB, and the page needs no build step.
-- **One binary, two roles.** With no arguments it is the menu bar app. With a file argument
-  (`wat round.json`) it is the agent's client: it starts the app if needed, sends the round,
-  waits until you submit, and prints the answers on stdout.
-- The client and the app talk over `POST http://127.0.0.1:4777/round`. That request stays
-  open until you submit. Requests must come from `127.0.0.1` or `localhost` and be sent as
-  JSON, so web pages can't send rounds.
-
-```
-ui/index.html            the page: renders a round, collects answers
-src-tauri/src/main.rs    app: menu bar icon, window, commands the page calls
-src-tauri/src/server.rs  local endpoint that receives rounds
-src-tauri/src/cli.rs     `wat <file>` client
-src-tauri/src/round.rs   data formats + validation (with tests)
-```
+> Status: early development.
 
 ## Install
 
-Requires Node and Rust (`brew install rustup && rustup default stable`).
+On Linux (x86_64) or macOS (Apple Silicon or Intel):
 
 ```sh
-./install.sh                      # builds, installs /Applications/wat.app, links ~/.local/bin/wat
+curl -fsSL https://raw.githubusercontent.com/SeverinBuchser/wat/main/install.sh | bash
 ```
 
-It runs these steps (set `BIN_DIR` to link the CLI somewhere else):
+It installs the latest stable release from [GitHub Releases](https://github.com/SeverinBuchser/wat/releases), after checking it against the release's `SHA256SUMS`, and never asks for sudo. To install a given release, pre-releases included, name its tag: `curl -fsSL … | WAT_VERSION=v0.1.0-rc.1 bash`. Run it again to replace the install in place.
+
+There's one binary: it is both the `wat` CLI that agents call and the wat app. Run it with no arguments to open the app. The script puts it here:
+
+- **Linux**: `~/.local/bin/wat`, and under your data home (`$XDG_DATA_HOME`, `~/.local/share` by default) the `applications/wat.desktop` launcher entry and the icon in `icons/hicolor/`.
+- **macOS**: `~/Applications/wat.app`, and a `~/.local/bin/wat` symlink to the binary inside it, so the CLI and the app stay one binary.
+
+`~/.local/bin` must be on your `PATH`, both for agents and for the Linux launcher entry, which runs `wat`. The script prints the line to add when it isn't; it doesn't edit your shell's startup files.
+
+Check the install with `wat --version`.
+
+If you built wat from source before, the script warns about the old `/Applications/wat.app`: remove it, and quit a running copy (**Quit wat** in its menu) so the next round starts the new one.
+
+### Installing by hand
+
+Download the asset for your platform and `SHA256SUMS` from [GitHub Releases](https://github.com/SeverinBuchser/wat/releases), and check the asset with `sha256sum -c --ignore-missing SHA256SUMS` (`shasum -a 256 -c --ignore-missing SHA256SUMS` on macOS). Install it to the same places the script does, so that self-update can replace it later.
+
+#### Linux (Wayland or X11)
+
+The `x86_64-unknown-linux-gnu` tarball holds the `wat` binary, a `wat.desktop` launcher entry and the `icons/hicolor` tree with the icon. The binary is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and it needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian and Ubuntu) and, for the menu bar icon, `libayatana-appindicator3-1`. GNOME shows the icon only with an AppIndicator extension.
 
 ```sh
-npm install
-npm run build                     # → src-tauri/target/release/bundle/macos/wat.app (+ .dmg)
-ditto src-tauri/target/release/bundle/macos/wat.app /Applications/wat.app
-ln -sf /Applications/wat.app/Contents/MacOS/wat ~/.local/bin/wat   # any directory on your PATH
+tar -xzf wat-<version>-x86_64-unknown-linux-gnu.tar.gz
+cd wat-<version>-x86_64-unknown-linux-gnu
+install -Dm755 wat ~/.local/bin/wat
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+install -Dm644 wat.desktop "$data/applications/wat.desktop"
+for icon in icons/hicolor/*/apps/wat.png; do
+    install -Dm644 "$icon" "$data/$icon"
+done
 ```
 
-The app is unsigned. The first time you open it from Finder, right-click it, choose
-**Open**, then confirm.
+#### macOS (Apple Silicon or Intel)
+
+The `aarch64-apple-darwin` (Apple Silicon) and `x86_64-apple-darwin` (Intel) zips each hold `wat.app`. Unzip it and move it to `~/Applications`, then link the binary inside the bundle onto your `PATH`:
+
+```sh
+mkdir -p ~/Applications ~/.local/bin
+mv wat.app ~/Applications/
+ln -sf ~/Applications/wat.app/Contents/MacOS/wat ~/.local/bin/wat
+```
+
+The app isn't signed with an Apple Developer ID or notarized, so Gatekeeper blocks a copy downloaded in a browser on first launch ("wat can't be opened" or "is damaged"). Clear the quarantine flag once:
+
+```sh
+xattr -dr com.apple.quarantine ~/Applications/wat.app
+```
+
+Alternatively, try to open it once, then choose **Open Anyway** in System Settings > Privacy & Security.
+
+## Updating
+
+wat looks for a newer release at launch and then once a day. When there is one, it notifies you, and its menu bar menu offers **Install wat X.Y.Z**, which installs it in place after checking it against the release's `SHA256SUMS`; then **Restart to Run wat X.Y.Z** relaunches the app into it. An agent waiting on an open round during the restart gets an error and must run `wat` again. A stable install is offered stable releases only; a pre-release install is offered the newest release of either kind. **Check for Updates** in the same menu looks right away.
+
+From a terminal, `wat update` does the same install, and tells a running app, whose menu then offers the restart. Agents' commands never look for updates.
+
+To turn the daily check off, add this to `config.toml` (`~/.config/wat/` on Linux, `~/Library/Application Support/wat/` on macOS):
+
+```toml
+check_for_updates = false
+```
+
+Self-update replaces the install the running `wat` belongs to, so it needs to be able to write there. An install it can't write to is refused: reinstall with the install script instead.
 
 ## Usage
 
@@ -153,10 +189,20 @@ See [`examples/round.json`](examples/round.json).
   - `selected`: the user picked from `options`. `selected` lists the picks (exactly one
     unless `multiple`), and `text` is an optional note (`""` when empty).
 
-## Instructions for the agent
+## Teach your agent
 
-The full agent skill lives in [`skills/wat/SKILL.md`](skills/wat/SKILL.md). For a shorter
-version, paste this into your agent's instructions (AGENTS.md, CLAUDE.md, or a skill):
+`wat agent-help` prints a guide for agents: the loop, the round and answer formats, and the exit codes. It is also an agent skill ([`skills/wat/SKILL.md`](skills/wat/SKILL.md)), so you can install it where your agent looks for skills, for example:
+
+```sh
+mkdir -p ~/.claude/skills/wat
+wat agent-help > ~/.claude/skills/wat/SKILL.md
+```
+
+Run it again after each update: the guide changes with the CLI, and an installed copy doesn't follow on its own.
+
+Agents without skills can run `wat agent-help` themselves: tell them to, in your project's agent instructions.
+
+For a shorter version, paste this into your agent's instructions (AGENTS.md, CLAUDE.md, or a skill):
 
 > When you have several questions for the user, ask them with `wat` instead of in chat.
 > Write a round to a JSON file and run `wat <file>` as a background command (it blocks
@@ -174,7 +220,29 @@ version, paste this into your agent's instructions (AGENTS.md, CLAUDE.md, or a s
 
 ## Development
 
+Requires Node (see `.nvmrc`) and Rust (`rust-toolchain.toml` pins the version; `brew install rustup` or [rustup.rs](https://rustup.rs)). On Linux, install Tauri's [system dependencies](https://tauri.app/start/prerequisites/#linux) first.
+
 ```sh
-npm run dev     # run the app with live reload of ui/
-npm test        # cargo test: validation of the round and answers formats
+npm ci
+npm run dev                          # run the app with live reload of ui/
+cargo test --workspace               # seams A to C
+packaging/install_test.sh            # seam D: the install script
+npm run build -- --bundles app       # macOS: target/release/bundle/macos/wat.app
+npm run build -- --no-bundle         # Linux: target/release/wat
 ```
+
+A release build must go through `npm run build` (the Tauri CLI), which embeds `ui/` in the binary. To install your own build on macOS, copy it over the installed one: `ditto target/release/bundle/macos/wat.app ~/Applications/wat.app`.
+
+```
+ui/index.html                the page: renders rounds, collects answers
+crates/wat-core              rounds, the inbox, the agents' endpoint and its client, self-update
+crates/wat                   the Tauri app (menu bar, window) and the CLI
+crates/wat-testkit           fixtures shared by the tests
+packaging/                   release packaging and the install script's tests
+```
+
+Read [`CODING_STANDARDS.md`](CODING_STANDARDS.md) before you change code, and [`GLOSSARY.md`](GLOSSARY.md) and [`docs/adr/`](docs/adr/) for the terms and decisions. To release, bump `version` in `Cargo.toml` and push a `v<version>` tag: the release workflow builds, publishes and installs it.
+
+## License
+
+Licensed under the [MIT license](LICENSE-MIT).

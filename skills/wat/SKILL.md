@@ -5,7 +5,7 @@ description: Ask the user a Round of questions in the `wat` menu bar app and rea
 
 # wat
 
-wat is a macOS menu bar app for questions. You write a **Round** (a batch of questions) to a JSON file, the user answers it in a window, and you get one answer per question on stdout. Rounds repeat until nothing is open.
+wat is a menu bar app for questions, on macOS and Linux. You write a **Round** (a batch of questions) to a JSON file, the user answers it in a window, and you get one answer per question on stdout. Rounds repeat until nothing is open.
 
 ## The loop
 

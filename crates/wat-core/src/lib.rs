@@ -1,0 +1,18 @@
+//! wat's core: Rounds and their Answers, the Inbox of waiting Rounds, the agents' endpoint and
+//! its client, and self-update. It has no UI dependency: the `wat` crate is a thin Tauri shell
+//! around it (ADR 0001).
+
+#![warn(clippy::unwrap_used)]
+
+pub mod client;
+mod inbox;
+mod round;
+pub mod server;
+mod settings;
+mod source;
+pub mod update;
+
+pub use inbox::{Ending, Inbox, SubmitError, Waiting};
+pub use round::{Answer, AnswerError, Answers, Format, Kind, Question, Round, RoundError, check_answers, parse_round};
+pub use settings::{Settings, SettingsError};
+pub use source::source;

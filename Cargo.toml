@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/wat"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/SeverinBuchser/wat"
+# Shipped as an app (release assets), not via crates.io.
+publish = false
+
+[workspace.dependencies]
+wat-core = { path = "crates/wat-core" }
+wat-testkit = { path = "crates/wat-testkit" }
+
+# Only the `wat` crate may depend on Tauri (ADR 0001).
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-build = { version = "2", features = [] }
+tauri-plugin-notification = "2.8.1"
+
+anyhow = "1"
+dirs = "6"
+mockito = "1.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Self-update checks each downloaded release asset against its `SHA256SUMS` (ADR 0004).
+sha2 = "0.10"
+tempfile = "3"
+thiserror = "2"
+# The agents' endpoint: a small blocking HTTP server, one thread per waiting Round.
+tiny_http = "0.12"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
+# Blocking HTTP for self-update: no async runtime in the core.
+ureq = "3"
+
+# CODING_STANDARDS.md, "Enforced by tooling". CI denies every warning.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"

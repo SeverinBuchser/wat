@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=wat
+Comment=Answer your agents' questions
+Exec=wat
+Icon=wat
+Terminal=false
+Categories=Development;

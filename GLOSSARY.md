@@ -1,0 +1,61 @@
+# wat
+
+An agent-first questioning app. When an agent has several questions for the user, it sends them to wat as a Round, the user answers in a menu bar app, and the agent reads the Answers as JSON.
+
+## Asking
+
+**Round**:
+A batch of Questions an agent sends in one `wat` call. Shown as one tab; the call blocks until the Round ends.
+_Avoid_: Batch, form, survey
+
+**Question**:
+One thing the agent asks within a Round, with an id unique in it and a one-line title.
+_Avoid_: Prompt, item, field
+
+**Suggestion**:
+The agent's proposed answer to a Question, which the user can approve in one click.
+_Avoid_: Default, recommendation (in identifiers)
+
+**Options**:
+The choices a Question offers, picked one at a time (single select) or several (multiple select).
+_Avoid_: Choices, alternatives
+
+**Previously**:
+What the user answered last Round, shown above a Question the agent asks again.
+_Avoid_: History, last answer
+
+**Source**:
+A Round's tab label, `repo · branch` of where the agent runs unless the Round names one.
+_Avoid_: Origin, label (in identifiers)
+
+## Answering
+
+**Answer**:
+The user's response to one Question. Its kind is approved (the Suggestion), answer (the user's own text, which may be a question back) or selected (picked Options, with an optional note).
+_Avoid_: Reply, response
+
+**Submit**:
+The user handing all of a Round's Answers back to the agent at once. Possible only when every Question has one.
+_Avoid_: Send, save
+
+**Abandoned**:
+How a Round ends when the user closes its tab without submitting. The agent's call prints `Abandoned: …` and exits 0.
+_Avoid_: Cancelled, rejected
+
+**Inbox**:
+Every Round waiting for Answers, oldest first. The menu bar icon counts their open Questions.
+_Avoid_: Queue, pending list
+
+## Running
+
+**App**:
+The menu bar app: the one window with a tab per Round, and the endpoint agents' calls reach. One instance at a time.
+_Avoid_: Server, daemon, GUI
+
+**CLI**:
+The same binary run with arguments, as agents call it: it sends a Round to the App, launching it if needed, and prints how the Round ended.
+_Avoid_: Client (in prose)
+
+**Self-update**:
+The App replacing its own install with a newer GitHub release, checked against the release's `SHA256SUMS`, then restarting into it.
+_Avoid_: Upgrade, auto-update
