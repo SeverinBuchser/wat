@@ -130,6 +130,7 @@ release_target() {
     arch=$(uname -m)
     case "$os/$arch" in
     Linux/x86_64) echo x86_64-unknown-linux-gnu tar.gz ;;
+    Linux/aarch64 | Linux/arm64) echo aarch64-unknown-linux-gnu tar.gz ;;
     Darwin/arm64) echo aarch64-apple-darwin zip ;;
     Darwin/x86_64) echo x86_64-apple-darwin zip ;;
     *) die "there's no wat release for $os $arch; see $releases_page for the platforms there are" ;;

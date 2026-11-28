@@ -33,7 +33,7 @@ fake_binary() {
     chmod 755 "$path"
 }
 
-# Publishes release `tag` (all three assets and `SHA256SUMS`) into the fixture at `$releases`, laid
+# Publishes release `tag` (all four assets and `SHA256SUMS`) into the fixture at `$releases`, laid
 # out as GitHub serves it: `download/<tag>/<asset>`, and `latest/download/<asset>` when the second
 # argument is `latest`. The assets hold a stand-in binary, or a copy of the binary at `$3`.
 publish() {
@@ -48,7 +48,9 @@ publish() {
         fake_binary "$build/bin/wat" "$version"
     fi
     fake_app "$build/wat.app" "$build/bin/wat"
-    "$root/packaging/package.sh" linux "$build/bin/wat" "wat-$tag-x86_64-unknown-linux-gnu" "$dir" >/dev/null 2>&1
+    for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+        "$root/packaging/package.sh" linux "$build/bin/wat" "wat-$tag-$target" "$dir" >/dev/null 2>&1
+    done
     for target in aarch64-apple-darwin x86_64-apple-darwin; do
         "$root/packaging/package.sh" macos "$build/wat.app" "wat-$tag-$target" "$dir" >/dev/null 2>&1
     done
@@ -141,13 +143,24 @@ test_refuses_an_asset_whose_hash_doesnt_match() {
     [[ ! -e $home/.local ]] || fail "installed something: $(find "$home/.local")"
 }
 
-test_an_unsupported_platform_is_refused_with_the_releases_page() {
+test_installs_the_arm_asset_on_linux_arm64() {
     fake_platform Linux aarch64
+    publish v1.2.3 latest
+    rm "$releases/download/v1.2.3/wat-v1.2.3-x86_64-unknown-linux-gnu.tar.gz"
+
+    run_install WAT_VERSION=v1.2.3
+
+    [[ $status -eq 0 ]] || fail "install exited $status: $output"
+    [[ $("$home/.local/bin/wat" --version) == "wat 1.2.3" ]] || fail "wrong binary installed"
+}
+
+test_an_unsupported_platform_is_refused_with_the_releases_page() {
+    fake_platform Linux riscv64
     publish v1.2.3 latest
 
     run_install
 
-    [[ $status -ne 0 ]] || fail "install succeeded on Linux aarch64"
+    [[ $status -ne 0 ]] || fail "install succeeded on Linux riscv64"
     [[ $output == *"https://github.com/SeverinBuchser/wat/releases"* ]] || fail "no Releases page: $output"
     [[ ! -e $home/.local ]] || fail "installed something: $(find "$home/.local")"
 }

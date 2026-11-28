@@ -23,6 +23,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, platform: linux }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, platform: linux }
           - { os: macos-15, target: aarch64-apple-darwin, platform: macos }
           - { os: macos-15-intel, target: x86_64-apple-darwin, platform: macos }
     steps:
@@ -118,7 +119,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, macos-15-intel]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
     steps:
       - uses: actions/checkout@v5
 

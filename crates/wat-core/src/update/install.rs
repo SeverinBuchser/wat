@@ -38,6 +38,7 @@ impl Target {
     pub fn current() -> Option<Target> {
         let (triple, archive) = match (std::env::consts::OS, std::env::consts::ARCH) {
             ("linux", "x86_64") => ("x86_64-unknown-linux-gnu", Archive::TarGz),
+            ("linux", "aarch64") => ("aarch64-unknown-linux-gnu", Archive::TarGz),
             ("macos", "aarch64") => ("aarch64-apple-darwin", Archive::Zip),
             ("macos", "x86_64") => ("x86_64-apple-darwin", Archive::Zip),
             _ => return None,

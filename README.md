@@ -15,7 +15,7 @@ agent ◀──answers JSON── wat (CLI) ◀──────── Submit �
 
 ## Install
 
-On Linux (x86_64) or macOS (Apple Silicon or Intel):
+On Linux (x86_64 or arm64) or macOS (Apple Silicon or Intel):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/SeverinBuchser/wat/main/install.sh | bash
@@ -40,11 +40,11 @@ Download the asset for your platform and `SHA256SUMS` from [GitHub Releases](htt
 
 #### Linux (Wayland or X11)
 
-The `x86_64-unknown-linux-gnu` tarball holds the `wat` binary, a `wat.desktop` launcher entry and the `icons/hicolor` tree with the icon. The binary is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and it needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian and Ubuntu) and, for the menu bar icon, `libayatana-appindicator3-1`. GNOME shows the icon only with an AppIndicator extension.
+The `x86_64-unknown-linux-gnu` (x86_64) and `aarch64-unknown-linux-gnu` (arm64) tarballs each hold the `wat` binary, a `wat.desktop` launcher entry and the `icons/hicolor` tree with the icon. The binary is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and it needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian and Ubuntu) and, for the menu bar icon, `libayatana-appindicator3-1`. GNOME shows the icon only with an AppIndicator extension.
 
 ```sh
-tar -xzf wat-<version>-x86_64-unknown-linux-gnu.tar.gz
-cd wat-<version>-x86_64-unknown-linux-gnu
+tar -xzf wat-<version>-<target>.tar.gz
+cd wat-<version>-<target>
 install -Dm755 wat ~/.local/bin/wat
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 install -Dm644 wat.desktop "$data/applications/wat.desktop"
