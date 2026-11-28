@@ -1,0 +1,25 @@
+[package]
+name = "wat"
+description = "Agent-first questioning app: an agent asks a Round of questions, you answer in a menu bar app"
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+wat-core.workspace = true
+anyhow.workspace = true
+tauri.workspace = true
+tauri-plugin-notification.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+wat-testkit.workspace = true
