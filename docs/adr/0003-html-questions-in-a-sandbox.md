@@ -10,3 +10,4 @@ A Question with `"format": "html"` shows its `body` as HTML, so an agent can ask
 ## Consequences
 
 - Interactive HTML (a slider, a clickable mock-up) doesn't work; the user answers in the Question's own fields.
+- The frame is sized to its content and re-fit when it reflows, so it never scrolls vertically. The page shrinks images and SVGs to the frame's width and wraps long lines, but an SVG without a `viewBox` or a wide table can still overflow, so the agent skill tells agents to keep HTML within the card's width.

@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>wat</title>
-<style>
-  /* Aura Dark palette */
+<!-- Aura Dark palette, shared with each HTML Question's frame. -->
+<style id="palette">
   :root {
     --bg: #15141b; --panel: #1c1b22; --line: #29263c; --fg: #edecee; --muted: #6d6d6d;
     --purple: #a277ff; --green: #61ffca; --orange: #ffca85; --pink: #f694ff; --blue: #82e2ff; --red: #ff6767;
     color-scheme: dark;
   }
+</style>
+<style>
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; }
   main { max-width: 820px; margin: 0 auto; padding: 84px 20px 120px; }
@@ -93,12 +95,26 @@
   </div>
 </template>
 
+<!-- Styles for an HTML Question's sandboxed iframe, which can't see the page's own styles. A template, so they don't apply here;
+     the frame gets the palette too.
+     The frame grows to its content, so it never scrolls vertically; wide content wraps or shrinks to fit instead of scrolling sideways. -->
+<template id="frame-style">
+  <style>
+    :root { overflow-y: hidden; }
+    body { margin: 0; background: var(--panel); color: var(--fg); font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; overflow-wrap: anywhere; }
+    a { color: var(--blue); }
+    code, pre { font-family: ui-monospace, monospace; color: var(--green); }
+    pre { white-space: pre-wrap; }
+    img, svg, video, canvas { max-width: 100%; height: auto; }
+    table { border-collapse: collapse; max-width: 100%; }
+    td, th { border: 1px solid var(--line); padding: 4px 8px; }
+  </style>
+</template>
+
 <script>
 const $ = (s, el = document) => el.querySelector(s);
 const main = $('#main'), footer = $('#footer'), submit = $('#submit'), tabs = $('#tabs'), empty = $('#empty');
 const CHIPS = { approved: '✓ approved', answer: '✓ answered', selected: '✓ selected' };
-// Rendered without scripts, but same-origin so we can size the frame to its content.
-const FRAME_CSS = '<style>body{margin:0;background:#1c1b22;color:#edecee;font:15px/1.55 ui-sans-serif,system-ui,sans-serif}a{color:#82e2ff}code,pre{font-family:ui-monospace,monospace;color:#61ffca}table{border-collapse:collapse}td,th{border:1px solid #29263c;padding:4px 8px}</style>';
 // One view per open round: its own section, so switching tabs keeps typed text and scroll position.
 const views = new Map(); // round id -> { round, state, el, tab }
 let active = null;
@@ -162,9 +178,16 @@ function open(r) {
     if (!q.body) body.remove();
     else if (q.format === 'html') {
       const frame = document.createElement('iframe');
+      // Rendered without scripts, but same-origin so we can size the frame to its content.
       frame.sandbox = 'allow-same-origin';
-      frame.srcdoc = FRAME_CSS + q.body;
-      frame.onload = () => (frame.style.height = frame.contentDocument.documentElement.scrollHeight + 'px');
+      frame.srcdoc = $('#palette').outerHTML + $('#frame-style').innerHTML + q.body;
+      // Re-fit whenever the content reflows (the window is resized, an image loads), not just once on load.
+      // The root's own height, not scrollHeight, which never drops below the frame's current height.
+      const fit = () => (frame.style.height = Math.ceil(frame.contentDocument.documentElement.getBoundingClientRect().height) + 'px');
+      frame.onload = () => {
+        fit();
+        new ResizeObserver(fit).observe(frame.contentDocument.documentElement);
+      };
       body.append(frame);
     } else body.textContent = q.body;
 

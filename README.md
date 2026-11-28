@@ -159,7 +159,7 @@ wat round.json        # or: cat round.json | wat -
 | `questions[].id`         | yes      | Unique within the round. The matching answer comes back under this id. |
 | `questions[].title`      | yes      | The question itself, in one line. |
 | `questions[].body`       | no       | Context for the question. |
-| `questions[].format`     | no       | `"text"` (default): shown as-is, line breaks kept. `"html"`: rendered for visual questions such as SVG diagrams, tables, code or images. Scripts don't run (sandboxed iframe). |
+| `questions[].format`     | no       | `"text"` (default): shown as-is, line breaks kept. `"html"`: rendered for visual questions such as SVG diagrams, tables, code or images. Scripts don't run (sandboxed iframe). It must fit the card's width without scrolling sideways: give SVGs a `viewBox` and no fixed `width`, and keep tables narrow. |
 | `questions[].suggestion` | no       | Your proposed answer. When it is set, the question gets an **Approve** button. |
 | `questions[].previously` | no       | When re-asking: what the user answered last round. Shown above the question as "You said", so your reply in `body` reads in context. |
 | `questions[].options`    | no       | Choices to pick from: non-empty, unique strings. Shown as radio buttons (single select). |
@@ -210,7 +210,7 @@ For a shorter version, paste this into your agent's instructions (AGENTS.md, CLA
 > Keep rounds to about 3–10 questions, and give a `suggestion` whenever you have a
 > recommendation. Give `options` (and `"multiple": true` for multiple select) when the
 > answer is one of a known set. Use `"format": "html"` when a diagram, table or code makes a question
-> clearer. After each round:
+> clearer, and make it fit the card's width without scrolling sideways (SVGs get a `viewBox`, no fixed `width`). After each round:
 > - Treat `approved` and `selected` as decisions (read the note in `text`, if any). Read each `answer`: it is a decision, or a question
 >   back to you.
 > - For each question back to you, answer it in the next round: re-ask the original question, put

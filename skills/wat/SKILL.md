@@ -43,7 +43,7 @@ Several Rounds can be open at once, one tab each, labelled with your repo and br
 ```
 
 - `id` (required, unique) is how the answer comes back; `title` (required) is the question in one line.
-- `body` is context. It is plain text with line breaks kept; set `"format": "html"` when a diagram, table or code makes the question clearer (rendered in a sandbox, no scripts).
+- `body` is context. It is plain text with line breaks kept; set `"format": "html"` when a diagram, table or code makes the question clearer (rendered in a sandbox, no scripts). The HTML must fit the card's width (about 700px, less in a narrow window) without scrolling sideways: give every `<svg>` a `viewBox` and no fixed `width` so it scales down, keep tables to a few short columns, and put long commands or URLs in a `<pre>`, where they wrap.
 - `suggestion` is your recommended answer; the user can approve it in one click.
 - `previously` (only when re-asking) is what the user answered last round, shown above the question as "You said".
 - `options` (non-empty, unique strings) when the answer is one of a known set: single select, or multiple select with `"multiple": true`.
