@@ -100,6 +100,7 @@ wat round.json        # or: cat round.json | wat -
      to the agent. On a question with options, picking sends the picked options (radio
      buttons for single select, checkboxes for multiple select), with the typed text as an
      optional note. With nothing picked, the typed text is sent as a free answer.
+     **Clear selection** unpicks every option; the typed text, if any, stays as the answer.
 3. **Submit** becomes active once every question has a response. The window hides, and
    `wat` prints the answers and exits with code 0.
 

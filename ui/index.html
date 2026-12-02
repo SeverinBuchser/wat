@@ -83,6 +83,7 @@
     <fieldset class="options"></fieldset>
     <textarea rows="3" placeholder="Type your answer, or a question for the agent…" aria-label="Answer or question"></textarea>
     <div class="actions">
+      <button class="clear" hidden>Clear selection</button>
       <button class="approve">Approve suggestion</button>
     </div>
   </article>
@@ -210,12 +211,15 @@ function open(r) {
       }
     }
     const picked = () => [...card.querySelectorAll('.options input:checked')].map((el) => el.value);
+    const uncheck = () => card.querySelectorAll('.options input').forEach((el) => (el.checked = false));
+    const clear = $('.clear', card);
 
     const show = () => {
       const s = v.state[q.id];
       card.classList.toggle('done', !!s);
       card.classList.toggle('approved', s?.kind === 'approved');
       chip.textContent = s ? CHIPS[s.kind] : '';
+      clear.hidden = !picked().length;
       paint();
     };
     // Typing or picking records the answer as you go; clearing it un-answers the question.
@@ -229,7 +233,7 @@ function open(r) {
     };
     const approve = () => {
       ta.value = '';
-      card.querySelectorAll('.options input').forEach((el) => (el.checked = false));
+      uncheck();
       v.state[q.id] = { kind: 'approved', text: '' };
       save(v);
       show();
@@ -238,6 +242,11 @@ function open(r) {
     if (v.state[q.id]?.kind !== 'approved') ta.value = v.state[q.id]?.text ?? '';
     card.addEventListener('input', update);
     $('.approve', card)?.addEventListener('click', approve);
+    // Radios can't be unpicked by clicking them again; this also un-answers the Question unless a note is typed.
+    clear.addEventListener('click', () => {
+      uncheck();
+      update();
+    });
     card.addEventListener('keydown', (e) => {
       if (!(e.metaKey || e.ctrlKey) || e.key !== 'Enter') return;
       e.preventDefault();
@@ -248,6 +257,7 @@ function open(r) {
     card.classList.toggle('done', !!v.state[q.id]);
     card.classList.toggle('approved', v.state[q.id]?.kind === 'approved');
     chip.textContent = v.state[q.id] ? CHIPS[v.state[q.id].kind] : '';
+    clear.hidden = !picked().length;
   });
 
   v.tab = $('#tab').content.firstElementChild.cloneNode(true);
