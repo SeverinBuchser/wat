@@ -11,12 +11,26 @@ pub struct Settings {
     /// Whether the app looks for a newer release of wat, at launch and then daily, and offers it
     /// (ADR 0004). CLI calls never look.
     pub check_for_updates: bool,
+    /// The shade of the menu bar icon on Linux, where the panel doesn't tint it. macOS always tints
+    /// its icon to fit the menu bar, so it ignores this.
+    pub menu_bar_icon: MenuBarIcon,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { check_for_updates: true }
+        Settings { check_for_updates: true, menu_bar_icon: MenuBarIcon::default() }
     }
+}
+
+/// The shade of the menu bar icon on Linux. Nothing tells wat the panel's colour, so the user picks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MenuBarIcon {
+    /// White, for a dark panel such as Ubuntu's.
+    #[default]
+    Light,
+    /// Black, for a light panel.
+    Dark,
 }
 
 /// Why the config file couldn't be read.

@@ -104,6 +104,13 @@ wat round.json        # or: cat round.json | wat -
 3. **Submit** becomes active once every question has a response. The window hides, and
    `wat` prints the answers and exits with code 0.
 
+- On Linux the menu bar icon is white, for a dark panel. For a light panel, make it black in
+  `config.toml` (`~/.config/wat/`) and restart wat:
+
+  ```toml
+  menu_bar_icon = "dark"
+  ```
+
 - Closing the window only hides it. To quit, use **Quit wat** in the menu bar icon's menu.
 - Drafts survive closing the window.
 - Several rounds can be open at once, one tab each, labelled with the agent's repo and

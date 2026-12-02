@@ -16,5 +16,5 @@ pub mod update;
 pub use glossary::{Term, glossary};
 pub use inbox::{Ending, Inbox, SubmitError, Waiting};
 pub use round::{Answer, AnswerError, Answers, Format, Kind, Question, Round, RoundError, check_answers, parse_round};
-pub use settings::{Settings, SettingsError};
+pub use settings::{MenuBarIcon, Settings, SettingsError};
 pub use source::source;

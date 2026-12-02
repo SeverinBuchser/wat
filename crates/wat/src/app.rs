@@ -9,7 +9,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent, Wry};
 use wat_core::server::{Notifier, Server};
 use wat_core::update::{Action, Releases, Status, Updater};
-use wat_core::{Answer, Inbox, Round, Settings};
+use wat_core::{Answer, Inbox, MenuBarIcon, Round, Settings};
 
 /// How often the app looks for a newer release while it runs (ADR 0004).
 const UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
@@ -34,6 +34,12 @@ pub(crate) fn run() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory); // menu bar only, no Dock icon
 
+            let settings = Settings::load(&Settings::file_from_env()).unwrap_or_else(|e| {
+                // Best-effort: a broken config must not keep the user from answering Rounds.
+                eprintln!("wat: {e}; using the default settings");
+                Settings::default()
+            });
+
             let show = MenuItem::with_id(app, "show", "Show wat", true, None::<&str>)?;
             let update_item = MenuItem::with_id(app, "update", Status::default().label(), exe.is_some(), None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit wat", true, None::<&str>)?;
@@ -44,7 +50,7 @@ pub(crate) fn run() {
             });
             app.manage(update.clone());
             TrayIconBuilder::with_id("main")
-                .icon(tauri::include_image!("icons/tray.png"))
+                .icon(tray_icon(settings.menu_bar_icon))
                 .icon_as_template(true)
                 .tooltip("wat")
                 .menu(&Menu::with_items(app, &[&show, &update_item, &quit])?)
@@ -69,11 +75,6 @@ pub(crate) fn run() {
             let notifier = Arc::new(AppNotifier { app: app.handle().clone() });
             std::thread::spawn(move || server.serve(inbox, notifier));
 
-            let settings = Settings::load(&Settings::file_from_env()).unwrap_or_else(|e| {
-                // Best-effort: a broken config must not keep the user from answering Rounds.
-                eprintln!("wat: {e}; using the default settings");
-                Settings::default()
-            });
             if settings.check_for_updates {
                 let app = app.handle().clone();
                 std::thread::spawn(move || {
@@ -96,6 +97,23 @@ pub(crate) fn run() {
             eprintln!("wat: can't run the app: {e}");
             std::process::exit(1);
         });
+}
+
+/// The menu bar icon: on macOS a template the menu bar tints, so `_shade` doesn't matter.
+#[cfg(target_os = "macos")]
+fn tray_icon(_shade: MenuBarIcon) -> tauri::image::Image<'static> {
+    tauri::include_image!("icons/tray.png")
+}
+
+/// The menu bar icon in the `shade` the user picked: the panel never tints it, and nothing tells
+/// wat the panel's colour. It's drawn at real pixels, since GNOME's AppIndicator extension draws a
+/// wide icon at its own size (`assets/make_tray.py`).
+#[cfg(not(target_os = "macos"))]
+fn tray_icon(shade: MenuBarIcon) -> tauri::image::Image<'static> {
+    match shade {
+        MenuBarIcon::Light => tauri::include_image!("icons/tray-linux-white.png"),
+        MenuBarIcon::Dark => tauri::include_image!("icons/tray-linux-black.png"),
+    }
 }
 
 /// Binds the agents' endpoint, trying again for a moment while the port is taken, as it is right
