@@ -105,7 +105,7 @@ jobs:
           STEM: wat-${{ env.TAG || github.sha }}-${{ matrix.target }}
         run: echo "asset=$(packaging/package.sh ${{ matrix.platform }} ${{ steps.build.outputs.built }} "$STEM" dist)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}
           path: ${{ steps.package.outputs.asset }}
@@ -123,7 +123,7 @@ jobs:
     outputs:
       tag: ${{ steps.publish.outputs.tag }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -155,6 +155,31 @@ jobs:
             gh release create "$PUSHED_TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$PUSHED_TAG" --generate-notes "${prerelease[@]}"
             echo "tag=$PUSHED_TAG" >> "$GITHUB_OUTPUT"
           fi
+
+  # Self-update finds releases in the API's list of releases, not through `releases/latest` as install.sh
+  # does, so a release missing from that list is never offered to an install. The list can lag behind a
+  # publish (it did for 0.2.0 during a GitHub incident), so give it a few minutes before failing.
+  offered:
+    name: Check self-update can see the release
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Wait for the release in the list of releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          for _ in $(seq 1 30); do
+            # The same request as `Releases::list` in wat-core.
+            if gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name' |
+              grep -qxF "$TAG"; then
+              echo "$TAG is in the list of releases"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::$TAG is published but missing from the list of releases, so wat update won't offer it"
+          exit 1
 
   # Installs the release just published with the install script, as a user would, into a throwaway HOME.
   install:
