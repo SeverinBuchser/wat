@@ -4,7 +4,7 @@
 
 An agent-first questioning app.
 
-When an agent has several questions for you (a grilling session, a design review, a spec interview), it sends them to wat as a round. wat lives in your menu bar: you answer in its window, and the agent gets your answers as JSON. Questions can carry HTML, so an agent can ask about a diagram, a table or code.
+When an agent has several questions for you (a grilling session, triaging issues, a design review, a spec interview), it sends them to wat as a round. wat lives in your menu bar: you answer in its window, and the agent gets your answers as JSON. Questions can carry HTML, so an agent can ask about a diagram, a table or code.
 
 ```
 agent ──round.json──▶ wat (CLI) ──▶ wat (menu bar app) ──▶ you

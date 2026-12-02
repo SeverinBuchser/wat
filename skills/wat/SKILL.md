@@ -1,6 +1,6 @@
 ---
 name: wat
-description: Ask the user a Round of questions in the `wat` menu bar app and read their answers as JSON. Use when you have several questions for the user at once (a grilling session, a design review, a spec interview), or when asked to use wat.
+description: Ask the user a Round of questions in the `wat` menu bar app and read their answers as JSON. Use when you have several questions for the user at once (a grilling session, triaging issues, a design review, a spec interview), or when asked to use wat.
 ---
 
 # wat
