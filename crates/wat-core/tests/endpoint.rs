@@ -156,3 +156,12 @@ fn the_round_gets_the_source_label_unless_it_names_one() {
     assert!(unlabelled.contains(r#""source":"repo · main""#));
     assert_eq!(client::with_source("not json", "x"), "not json");
 }
+
+#[test]
+fn without_terms_the_round_drops_a_glossary_the_agent_sent() {
+    let raw = r#"{"glossary":[{"term":"X","definition":"y"}],"questions":[]}"#;
+
+    let sent = client::with_glossary(raw, &[]);
+
+    assert!(!sent.contains("glossary"), "{sent}");
+}

@@ -109,6 +109,10 @@ wat round.json        # or: cat round.json | wat -
 - Several rounds can be open at once, one tab each, labelled with the agent's repo and
   branch (`source` in the round, filled in by `wat` when absent). A new round opens a
   tab without taking you away from the one you're answering.
+- If the agent's repo has a `GLOSSARY.md` at its root, its terms are marked with a dotted
+  underline wherever they appear in a round, in the capitalised form the glossary uses
+  (`Round` and `Rounds`, not `round`). Hover one to see its definition. Each entry is a
+  `**Term**:` line followed by its definition; an `_Avoid_:` line is never shown.
 - Closing a tab (×) drops that round without answering: its `wat` call prints
   `Abandoned: …` instead of the answers.
 

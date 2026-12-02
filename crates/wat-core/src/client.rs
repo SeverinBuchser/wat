@@ -4,6 +4,7 @@
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
 
+use crate::Term;
 use crate::server::ABANDONED;
 
 /// How a Round the agent sent ended.
@@ -38,6 +39,23 @@ pub fn with_source(raw: &str, source: &str) -> String {
     match serde_json::from_str(raw) {
         Ok(serde_json::Value::Object(mut round)) => {
             round.entry("source").or_insert_with(|| source.into());
+            serde_json::Value::Object(round).to_string()
+        }
+        _ => raw.to_owned(),
+    }
+}
+
+/// Sets the Round's Glossary in the agent's `raw` JSON to `terms`, for the App to explain on
+/// hover. The CLI owns it: without terms, a Glossary the agent's file names is dropped. Text that
+/// isn't a JSON object is passed on as it is.
+pub fn with_glossary(raw: &str, terms: &[Term]) -> String {
+    match serde_json::from_str(raw) {
+        Ok(serde_json::Value::Object(mut round)) => {
+            if terms.is_empty() {
+                round.remove("glossary");
+            } else {
+                round.insert("glossary".into(), serde_json::json!(terms));
+            }
             serde_json::Value::Object(round).to_string()
         }
         _ => raw.to_owned(),

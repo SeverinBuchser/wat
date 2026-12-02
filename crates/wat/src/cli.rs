@@ -67,6 +67,7 @@ fn ask(path: &str) -> i32 {
     };
     let here = std::env::current_dir().unwrap_or_default();
     let body = client::with_source(&raw, &wat_core::source(&here));
+    let body = client::with_glossary(&body, &wat_core::glossary(&here));
     let port = crate::port();
     let mut stream = match connect(port) {
         Ok(stream) => stream,

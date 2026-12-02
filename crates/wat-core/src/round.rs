@@ -5,6 +5,8 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::Term;
+
 /// A batch of Questions an agent sends in one `wat` call. Shown as one tab.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Round {
@@ -17,6 +19,10 @@ pub struct Round {
     /// Plain-text lead-in shown under the title.
     pub intro: Option<String>,
     pub questions: Vec<Question>,
+    /// The terms of the agent's repo's Glossary, which the App explains on hover. The CLI fills it
+    /// from `GLOSSARY.md`; it isn't part of the agent's file. Empty when the repo has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub glossary: Vec<Term>,
 }
 
 /// One Question of a [`Round`].

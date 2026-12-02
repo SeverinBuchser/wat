@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use wat_core::server::{Notifier, Server};
-use wat_core::{Answer, Inbox, Kind, Round};
+use wat_core::{Answer, Inbox, Kind, Round, Term};
 use wat_testkit::{TestDirs, TestRepo, wait_until};
 
 const WAT: &str = env!("CARGO_BIN_EXE_wat");
@@ -170,6 +170,33 @@ fn the_round_is_labelled_with_the_agents_repo_and_branch() {
     assert_eq!(round.source.as_deref(), Some("shop · main"));
     running.inbox.close(&round.id);
     child.wait_with_output().unwrap();
+}
+
+#[test]
+fn the_round_carries_the_glossary_of_the_agents_repo() {
+    let running = start();
+    let repo = TestRepo::new("shop");
+    std::fs::write(repo.path().join("GLOSSARY.md"), "**Order**:\nWhat a customer buys.\n").unwrap();
+    let child = ask(&running, repo.path(), ROUND);
+
+    let round = running.arrived();
+
+    assert_eq!(round.glossary, vec![Term { term: "Order".into(), definition: "What a customer buys.".into() }]);
+    running.inbox.close(&round.id);
+    child.wait_with_output().unwrap();
+}
+
+#[test]
+fn without_a_glossary_stderr_stays_empty() {
+    let running = start();
+    let repo = TestRepo::new("shop");
+    let child = ask(&running, repo.path(), ROUND);
+
+    let round = running.arrived();
+    running.inbox.close(&round.id);
+    let out = child.wait_with_output().unwrap();
+
+    assert_eq!(stderr(&out), "");
 }
 
 #[test]

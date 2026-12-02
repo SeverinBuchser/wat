@@ -64,6 +64,10 @@
   .progress { color: var(--muted); font-family: ui-monospace, monospace; }
   .waiting { color: var(--muted); text-align: center; margin-top: 30vh; }
   .waiting strong { color: var(--pink); }
+  /* A Glossary term, and the popover that explains it on hover. */
+  .term { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
+  #popover { position: fixed; z-index: 2; max-width: 360px; background: var(--panel); border: 1px solid var(--purple); border-radius: 6px; padding: 8px 12px; font-size: 13px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
+  #popover strong { color: var(--purple); margin-right: 6px; }
 </style>
 </head>
 <body>
@@ -73,6 +77,8 @@
   <span class="progress" id="progress"></span>
   <button id="submit" disabled>Submit</button>
 </footer>
+
+<div id="popover" role="tooltip" hidden><strong></strong><span></span></div>
 
 <template id="card">
   <article class="card">
@@ -109,6 +115,7 @@
     img, svg, video, canvas { max-width: 100%; height: auto; }
     table { border-collapse: collapse; max-width: 100%; }
     td, th { border: 1px solid var(--line); padding: 4px 8px; }
+    .term { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
   </style>
 </template>
 
@@ -159,8 +166,65 @@ function drop(v, message) {
   if (!active && message) empty.innerHTML = message;
 }
 
+// The Glossary's terms, matched as whole words in the capitalised form the Glossary uses, with an optional plural -s.
+// `null` when the Round has no Glossary.
+function matcher(glossary) {
+  if (!glossary?.length) return null;
+  const defs = new Map(glossary.map((t) => [t.term, t.definition]));
+  // Longest first, so a term made of several words wins over a shorter one inside it.
+  const alts = [...defs.keys()].sort((a, b) => b.length - a.length).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return { defs, re: new RegExp(`(?<![\\p{L}\\p{N}_])(${alts.join('|')})s?(?![\\p{L}\\p{N}_])`, 'gu') };
+}
+
+// Wraps every Glossary term in the text under `root` in a span the popover explains. Only text nodes change, so an HTML body
+// stays inert: the page walks the sandboxed frame from outside (ADR 0003).
+function mark(root, m) {
+  if (!m || !root) return;
+  const doc = root.ownerDocument, walk = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement.closest('textarea, button, script, style, .term') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  for (const node of nodes) {
+    const text = node.data, parts = [];
+    let last = 0;
+    for (const hit of text.matchAll(m.re)) {
+      parts.push(text.slice(last, hit.index));
+      const span = doc.createElement('span');
+      Object.assign(span, { className: 'term', textContent: hit[0] });
+      Object.assign(span.dataset, { term: hit[1], definition: m.defs.get(hit[1]) });
+      parts.push(span);
+      last = hit.index + hit[0].length;
+    }
+    if (!last) continue;
+    parts.push(text.slice(last));
+    node.replaceWith(...parts);
+  }
+}
+
+// Shows the popover for a hovered term in `doc` (the page, or an HTML Question's frame at `frame`), and hides it on leaving.
+function explain(doc, frame = null) {
+  const pop = $('#popover');
+  doc.addEventListener('mouseover', (e) => {
+    const term = e.target.closest?.('.term');
+    if (!term) return;
+    $('strong', pop).textContent = term.dataset.term;
+    $('span', pop).textContent = term.dataset.definition;
+    pop.hidden = false;
+    const at = term.getBoundingClientRect(), off = frame?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const left = Math.max(8, Math.min(off.left + at.left, innerWidth - pop.offsetWidth - 8));
+    const below = off.top + at.bottom + 6;
+    pop.style.left = left + 'px';
+    pop.style.top = (below + pop.offsetHeight > innerHeight - 8 ? off.top + at.top - pop.offsetHeight - 6 : below) + 'px';
+  });
+  doc.addEventListener('mouseout', (e) => {
+    if (e.target.closest?.('.term')) pop.hidden = true;
+  });
+}
+
 function open(r) {
   const v = { round: r, el: document.createElement('section') };
+  const terms = matcher(r.glossary);
   v.state = JSON.parse(localStorage.getItem('wat:' + r.id) || '{}');
   for (const id in v.state) if (!CHIPS[v.state[id].kind]) delete v.state[id]; // drafts saved by older versions
   if (r.title) v.el.append(Object.assign(document.createElement('h1'), { textContent: r.title }));
@@ -186,6 +250,10 @@ function open(r) {
       // The root's own height, not scrollHeight, which never drops below the frame's current height.
       const fit = () => (frame.style.height = Math.ceil(frame.contentDocument.documentElement.getBoundingClientRect().height) + 'px');
       frame.onload = () => {
+        if (terms) {
+          mark(frame.contentDocument.body, terms);
+          explain(frame.contentDocument, frame);
+        }
         fit();
         new ResizeObserver(fit).observe(frame.contentDocument.documentElement);
       };
@@ -253,12 +321,15 @@ function open(r) {
       if (!v.state[q.id] && q.suggestion) approve();
       else focusNext(v, i);
     });
+    for (const el of card.querySelectorAll('h2, .previously .text, .body, .suggestion .text, .options label')) mark(el, terms);
     v.el.append(card);
     card.classList.toggle('done', !!v.state[q.id]);
     card.classList.toggle('approved', v.state[q.id]?.kind === 'approved');
     chip.textContent = v.state[q.id] ? CHIPS[v.state[q.id].kind] : '';
     clear.hidden = !picked().length;
   });
+
+  for (const el of v.el.querySelectorAll('h1, .intro')) mark(el, terms);
 
   v.tab = $('#tab').content.firstElementChild.cloneNode(true);
   $('.name', v.tab).textContent = r.source || r.title || 'round';
@@ -299,6 +370,8 @@ function focusNext(v, from) {
 }
 
 const { invoke } = window.__TAURI__.core;
+// Terms in the page itself; each HTML Question's frame gets its own listener once it loads.
+explain(document);
 
 submit.addEventListener('click', async () => {
   const v = active;
