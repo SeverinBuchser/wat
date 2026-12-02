@@ -28,6 +28,10 @@ _Avoid_: History, last answer
 A Round's tab label, `repo · branch` of where the agent runs unless the Round names one.
 _Avoid_: Origin, label (in identifiers)
 
+**Glossary**:
+The repo's GLOSSARY.md, whose terms the App explains when the user hovers them in a Round.
+_Avoid_: Dictionary, terms list
+
 ## Answering
 
 **Answer**:
