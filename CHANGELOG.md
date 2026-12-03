@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/SeverinBuchser/wat/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* answer Rounds on a Remote over the LAN with Sharing ([6aed677](https://github.com/SeverinBuchser/wat/commit/6aed677aba4bbbb82e88a6106e468ee299f09ceb)), closes [#9](https://github.com/SeverinBuchser/wat/issues/9)
+
 ## [0.2.0](https://github.com/SeverinBuchser/wat/compare/v0.1.2...v0.2.0) (2026-12-02)
 
 

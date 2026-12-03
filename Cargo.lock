@@ -4826,7 +4826,7 @@ dependencies = [
 
 [[package]]
 name = "wat"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -4840,7 +4840,7 @@ dependencies = [
 
 [[package]]
 name = "wat-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "dirs 6.0.0",
  "getrandom 0.4.3",
@@ -4860,7 +4860,7 @@ dependencies = [
 
 [[package]]
 name = "wat-testkit"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "mockito",
  "serde_json",
