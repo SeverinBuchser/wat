@@ -17,6 +17,7 @@ tauri-build.workspace = true
 [dependencies]
 wat-core.workspace = true
 anyhow.workspace = true
+serde.workspace = true
 tauri.workspace = true
 tauri-plugin-notification.workspace = true
 

@@ -82,6 +82,18 @@ pub struct Answer {
     pub selected: Vec<String>,
 }
 
+/// A Draft: the Answer the user is still writing to one Question, as the page holds it. The Inbox
+/// keeps it unchecked, since only [`check_answers`] decides what can be submitted.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Draft {
+    pub kind: Kind,
+    #[serde(default)]
+    pub text: String,
+    /// The picked Options; only for [`Kind::Selected`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub selected: Vec<String>,
+}
+
 /// What the agent's `wat` call prints: one [`Answer`] per Question, in Question order.
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct Answers {

@@ -22,7 +22,11 @@ tauri-plugin-notification = "2.8.1"
 
 anyhow = "1"
 dirs = "6"
+# Sharing's 128-bit token (ADR 0005).
+getrandom = "0.4"
 mockito = "1.7"
+# The QR code of Sharing's link, drawn as SVG for the window (ADR 0005).
+qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Self-update checks each downloaded release asset against its `SHA256SUMS` (ADR 0004).
@@ -32,6 +36,9 @@ thiserror = "2"
 # The agents' endpoint: a small blocking HTTP server, one thread per waiting Round.
 tiny_http = "0.12"
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
+# The WebSocket that sends Remotes each change to the Inbox, over tiny_http's upgraded
+# connection: blocking, no async runtime (ADR 0005).
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 # Blocking HTTP for self-update: no async runtime in the core.
 ureq = "3"
 

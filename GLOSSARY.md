@@ -38,6 +38,10 @@ _Avoid_: Dictionary, terms list
 The user's response to one Question. Its kind is approved (the Suggestion), answer (the user's own text, which may be a question back) or selected (picked Options, with an optional note).
 _Avoid_: Reply, response
 
+**Draft**:
+An Answer the user is still writing. The App keeps one per Question until the Round ends, and every page that shows the Round sees it. The last save wins.
+_Avoid_: Work in progress, unsaved answer
+
 **Submit**:
 The user handing all of a Round's Answers back to the agent at once. Possible only when every Question has one.
 _Avoid_: Send, save

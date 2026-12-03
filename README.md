@@ -112,16 +112,32 @@ wat round.json        # or: cat round.json | wat -
   ```
 
 - Closing the window only hides it. To quit, use **Quit wat** in the menu bar icon's menu.
-- Drafts survive closing the window.
+- Drafts survive closing the window, but not quitting wat: the app keeps them with their
+  rounds.
 - Several rounds can be open at once, one tab each, labelled with the agent's repo and
   branch (`source` in the round, filled in by `wat` when absent). A new round opens a
   tab without taking you away from the one you're answering.
 - If the agent's repo has a `GLOSSARY.md` at its root, its terms are marked with a dotted
   underline wherever they appear in a round, in the capitalised form the glossary uses
-  (`Round` and `Rounds`, not `round`). Hover one to see its definition. Each entry is a
+  (`Round` and `Rounds`, not `round`). Hover or tap one to see its definition. Each entry is a
   `**Term**:` line followed by its definition; an `_Avoid_:` line is never shown.
 - Closing a tab (×) drops that round without answering: its `wat` call prints
   `Abandoned: …` instead of the answers.
+
+### Answering on another device
+
+**Start Sharing** in the menu bar icon's menu shows a QR code. Scan it with your phone (or
+open the link in any browser on the same network) to keep answering there: every round,
+live, with the same drafts as the window. Type on one device and the other follows.
+
+- Anyone with the link can answer while Sharing is on. The traffic is plain HTTP, so share
+  only on networks you trust.
+- Sharing stays on, with the same link, across restarts and updates, until you
+  **Stop Sharing**. Starting it again makes a new link, and old links stop working.
+- It follows your computer to a new network. Each other device then scans the QR code again
+  (**Show QR Code…**).
+- It listens on port 4778, or any free port if that one is taken, and only on the address
+  of your computer's main network interface.
 
 | Exit code | Meaning                                                                     |
 |-----------|-----------------------------------------------------------------------------|

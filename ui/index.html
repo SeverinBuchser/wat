@@ -68,6 +68,30 @@
   .term { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
   #popover { position: fixed; z-index: 2; max-width: 360px; background: var(--panel); border: 1px solid var(--purple); border-radius: 6px; padding: 8px 12px; font-size: 13px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
   #popover strong { color: var(--purple); margin-right: 6px; }
+  /* Sharing's QR code over the window (ADR 0005). */
+  .overlay { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; background: #000a; padding: 16px; }
+  .overlay[hidden] { display: none; }
+  .sheet { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px; width: min(380px, 100%); text-align: center; }
+  .sheet h2 { color: var(--purple); margin-bottom: 14px; }
+  .sheet .qr { background: #fff; border-radius: 8px; padding: 8px; width: 256px; margin: 0 auto; line-height: 0; }
+  .sheet .qr svg { width: 100%; height: auto; }
+  .sheet .link { display: block; margin: 14px 0 8px; font: 12px ui-monospace, monospace; color: var(--blue); user-select: all; overflow-wrap: anywhere; }
+  .sheet .hint { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+  .sheet .actions { justify-content: center; }
+  .sheet .stop { color: var(--red); border-color: var(--red); }
+  /* Remotes are often phones: narrower margins, and no hover to reveal a tab's close button. */
+  @media (max-width: 600px) {
+    body { font-size: 16px; }
+    main { padding: 64px 12px 110px; }
+    nav { padding: 6px; }
+    .count { padding: 0 8px 0 4px; }
+    h1 { font-size: 19px; }
+    .card { padding: 14px; }
+    footer { padding: 10px 12px; }
+  }
+  @media (hover: none) {
+    .tab .close { visibility: visible; }
+  }
 </style>
 </head>
 <body>
@@ -79,6 +103,20 @@
 </footer>
 
 <div id="popover" role="tooltip" hidden><strong></strong><span></span></div>
+
+<div id="sharing" class="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sharing-title">
+    <h2 id="sharing-title">Sharing</h2>
+    <div class="qr"></div>
+    <code class="link"></code>
+    <p class="hint">Anyone with this link can answer your Rounds while Sharing is on.</p>
+    <div class="actions">
+      <button class="share" hidden>Share…</button>
+      <button class="stop">Stop Sharing</button>
+      <button class="done">Done</button>
+    </div>
+  </div>
+</div>
 
 <template id="card">
   <article class="card">
@@ -127,7 +165,13 @@ const CHIPS = { approved: '✓ approved', answer: '✓ answered', selected: '✓
 const views = new Map(); // round id -> { round, state, el, tab }
 let active = null;
 
-const save = (v) => localStorage.setItem('wat:' + v.round.id, JSON.stringify(v.state));
+// Each Question's Draft goes to the App, which hands it to every other page showing the Round. The last save wins, so this
+// page's saves go one at a time: over HTTP, two requests in flight could arrive out of order and keep the older text.
+let saving = Promise.resolve();
+const save = (v, id) => {
+  const draft = v.state[id] ?? null;
+  saving = saving.then(() => call('save_draft', { roundId: v.round.id, questionId: id, draft })).catch(() => {}); // a Round that just ended
+};
 const answered = (v) => v.round.questions.filter((q) => v.state[q.id]).length;
 
 function paint() {
@@ -157,7 +201,6 @@ function select(v) {
 }
 
 function drop(v, message) {
-  localStorage.removeItem('wat:' + v.round.id);
   v.el.remove();
   v.tab.remove();
   views.delete(v.round.id);
@@ -202,12 +245,11 @@ function mark(root, m) {
   }
 }
 
-// Shows the popover for a hovered term in `doc` (the page, or an HTML Question's frame at `frame`), and hides it on leaving.
+// Shows the popover for a term in `doc` (the page, or an HTML Question's frame at `frame`) on hover or tap, and hides it on
+// leaving or on a tap elsewhere: a phone has no hover.
 function explain(doc, frame = null) {
   const pop = $('#popover');
-  doc.addEventListener('mouseover', (e) => {
-    const term = e.target.closest?.('.term');
-    if (!term) return;
+  const show = (term) => {
     $('strong', pop).textContent = term.dataset.term;
     $('span', pop).textContent = term.dataset.definition;
     pop.hidden = false;
@@ -216,17 +258,25 @@ function explain(doc, frame = null) {
     const below = off.top + at.bottom + 6;
     pop.style.left = left + 'px';
     pop.style.top = (below + pop.offsetHeight > innerHeight - 8 ? off.top + at.top - pop.offsetHeight - 6 : below) + 'px';
+  };
+  doc.addEventListener('mouseover', (e) => {
+    const term = e.target.closest?.('.term');
+    if (term) show(term);
   });
   doc.addEventListener('mouseout', (e) => {
     if (e.target.closest?.('.term')) pop.hidden = true;
   });
+  doc.addEventListener('click', (e) => {
+    const term = e.target.closest?.('.term');
+    if (term) show(term);
+    else pop.hidden = true;
+  });
 }
 
-function open(r) {
-  const v = { round: r, el: document.createElement('section') };
+// Opens a tab for `r`, filled with its `drafts` from the App.
+function open(r, drafts) {
+  const v = { round: r, el: document.createElement('section'), state: { ...drafts }, apply: {} };
   const terms = matcher(r.glossary);
-  v.state = JSON.parse(localStorage.getItem('wat:' + r.id) || '{}');
-  for (const id in v.state) if (!CHIPS[v.state[id].kind]) delete v.state[id]; // drafts saved by older versions
   if (r.title) v.el.append(Object.assign(document.createElement('h1'), { textContent: r.title }));
   if (r.intro) v.el.append(Object.assign(document.createElement('p'), { className: 'intro', textContent: r.intro }));
 
@@ -273,7 +323,7 @@ function open(r) {
       for (const o of q.options) {
         const label = document.createElement('label'), input = document.createElement('input');
         // Radio names are per round, so two open rounds with the same question id don't share a group.
-        Object.assign(input, { type: q.multiple ? 'checkbox' : 'radio', name: `${r.id}:${q.id}`, value: o, checked: !!v.state[q.id]?.selected?.includes(o) });
+        Object.assign(input, { type: q.multiple ? 'checkbox' : 'radio', name: `${r.id}:${q.id}`, value: o });
         label.append(input, o);
         opts.append(label);
       }
@@ -296,18 +346,32 @@ function open(r) {
       if (selected.length) v.state[q.id] = { kind: 'selected', text, selected };
       else if (text) v.state[q.id] = { kind: 'answer', text };
       else if (v.state[q.id]?.kind !== 'approved') delete v.state[q.id];
-      save(v);
+      save(v, q.id);
       show();
     };
     const approve = () => {
       ta.value = '';
       uncheck();
       v.state[q.id] = { kind: 'approved', text: '' };
-      save(v);
+      save(v, q.id);
       show();
       focusNext(v, i);
     };
-    if (v.state[q.id]?.kind !== 'approved') ta.value = v.state[q.id]?.text ?? '';
+    // Shows the Question's Draft in its inputs.
+    const fill = () => {
+      const s = v.state[q.id];
+      ta.value = s && s.kind !== 'approved' ? s.text : '';
+      card.querySelectorAll('.options input').forEach((el) => (el.checked = !!s?.selected?.includes(el.value)));
+      show();
+    };
+    // Another page saved this Question's Draft. The one the user is editing here keeps what they type; a hidden window or
+    // a backgrounded tab edits nothing, though its focus stays where it was.
+    v.apply[q.id] = (draft) => {
+      if (document.hasFocus() && card.contains(document.activeElement)) return;
+      if (draft) v.state[q.id] = draft;
+      else delete v.state[q.id];
+      fill();
+    };
     card.addEventListener('input', update);
     $('.approve', card)?.addEventListener('click', approve);
     // Radios can't be unpicked by clicking them again; this also un-answers the Question unless a note is typed.
@@ -323,10 +387,7 @@ function open(r) {
     });
     for (const el of card.querySelectorAll('h2, .previously .text, .body, .suggestion .text, .options label')) mark(el, terms);
     v.el.append(card);
-    card.classList.toggle('done', !!v.state[q.id]);
-    card.classList.toggle('approved', v.state[q.id]?.kind === 'approved');
-    chip.textContent = v.state[q.id] ? CHIPS[v.state[q.id].kind] : '';
-    clear.hidden = !picked().length;
+    fill();
   });
 
   for (const el of v.el.querySelectorAll('h1, .intro')) mark(el, terms);
@@ -345,7 +406,7 @@ function open(r) {
       close.textContent = 'Close?';
       return;
     }
-    await invoke('close_round', { roundId: r.id });
+    await call('close_round', { roundId: r.id });
     drop(v, 'Round closed. Waiting for the agent…');
   });
   v.el.hidden = true;
@@ -369,7 +430,18 @@ function focusNext(v, from) {
   submit.focus();
 }
 
-const { invoke } = window.__TAURI__.core;
+// The transport: the window calls the App through Tauri, and a Remote over HTTP and a WebSocket (ADR 0005). Both send the
+// same commands with the same arguments.
+const tauri = window.__TAURI__;
+const call = tauri
+  ? (command, args = {}) => tauri.core.invoke(command, args)
+  : async (command, args = {}) => {
+      const res = await fetch('/api/' + command, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+      const body = await res.text();
+      if (!res.ok) throw body ? JSON.parse(body) : res.statusText;
+      return JSON.parse(body);
+    };
+
 // Terms in the page itself; each HTML Question's frame gets its own listener once it loads.
 explain(document);
 
@@ -378,24 +450,118 @@ submit.addEventListener('click', async () => {
   submit.disabled = true;
   const answers = v.round.questions.map((q) => ({ id: q.id, ...v.state[q.id] }));
   try {
-    await invoke('submit', { roundId: v.round.id, answers });
+    await call('submit', { roundId: v.round.id, answers });
   } catch (e) {
-    alert('Submit failed: ' + e); // answers stay in localStorage, so nothing is lost
+    alert('Submit failed: ' + e); // the Drafts stay in the App, so nothing is lost
     return paint();
   }
   drop(v, '<strong>Submitted.</strong> The agent is processing your answers. The next round appears here.');
 });
 
-// Sync the tabs with the app: add new rounds, drop ones the app no longer holds. A new round doesn't steal focus from the one you're answering.
-const load = async () => {
-  const rounds = await invoke('rounds');
+// Syncs the tabs with the App: adds new rounds, drops ones the App no longer holds. A new round doesn't steal focus from the
+// one you're answering. With `drafts`, also reloads the Drafts of the rounds already open, which a Remote may have missed.
+const sync = async (drafts = false) => {
+  const rounds = await call('rounds');
   for (const v of [...views.values()]) if (!rounds.some((r) => r.id === v.round.id)) drop(v);
-  const added = rounds.filter((r) => !views.has(r.id)).map(open);
+  const added = [];
+  for (const r of rounds) {
+    const v = views.get(r.id);
+    if (v && !drafts) continue;
+    const saved = await call('drafts', { roundId: r.id });
+    if (!v) added.push(open(r, saved));
+    else for (const q of r.questions) v.apply[q.id](saved[q.id]);
+  }
   if (!active) select(added[0] ?? null);
   else paint();
 };
-window.__TAURI__.event.listen('round', load);
-load();
+// One sync at a time, so two Rounds arriving together don't open the same tab twice.
+let syncing = Promise.resolve();
+const load = (drafts) => (syncing = syncing.then(() => sync(drafts)).catch(() => {}));
+
+const changed = (change) => {
+  if (change.type === 'draft_saved') views.get(change.round)?.apply[change.question]?.(change.draft);
+  else load();
+};
+
+// Ends a Remote's page with `message`, as when the user stops Sharing.
+function notice(message) {
+  for (const v of [...views.values()]) drop(v);
+  $('#popover').hidden = true;
+  empty.innerHTML = message;
+}
+
+// How long a Remote waits before it reconnects, and how many tries it makes before it asks for the QR code again: the App
+// may have moved to another address or port.
+const RETRY_MS = 3000, RETRIES = 4;
+
+if (tauri) {
+  tauri.event.listen('change', (e) => changed(e.payload));
+  load();
+  sharing();
+} else remote();
+
+// A Remote: swaps the token in the link for a cookie, then follows the App over a WebSocket, reconnecting when it drops.
+async function remote() {
+  const token = new URLSearchParams(location.hash.slice(1)).get('t');
+  if (token) {
+    history.replaceState(null, '', location.pathname); // the token leaves the address bar and the history
+    const res = await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }).catch(() => null);
+    if (!res?.ok) return notice('This link no longer works. Scan the QR code in wat again.');
+  }
+  let failures = 0, stopped = false;
+  const connect = () => {
+    const socket = new WebSocket(`ws://${location.host}/api/changes`);
+    socket.onopen = () => {
+      failures = 0;
+      if (!views.size) empty.textContent = 'Waiting for the agent…';
+      load(true); // changes may have come while it was away
+    };
+    socket.onmessage = (e) => {
+      const change = JSON.parse(e.data);
+      if (change.type !== 'sharing_stopped') return changed(change);
+      stopped = true;
+      notice('<strong>Sharing stopped.</strong> The answers you typed so far are safe in the App.');
+    };
+    socket.onclose = () => {
+      if (stopped) return;
+      if (++failures >= RETRIES) notice("Can't reach wat. If it moved to another network, scan its QR code again.");
+      setTimeout(connect, RETRY_MS);
+    };
+  };
+  connect();
+}
+
+// The window: Sharing's QR code over the page, opened from the menu bar.
+function sharing() {
+  const overlay = $('#sharing'), share = $('.share', overlay);
+  let link = null;
+  const hide = () => (overlay.hidden = true);
+  const refresh = async () => {
+    const shared = await tauri.core.invoke('sharing_link');
+    if (!shared) return hide();
+    link = shared.link;
+    $('.qr', overlay).innerHTML = shared.qr ?? '';
+    $('.qr', overlay).hidden = !link;
+    $('.link', overlay).textContent = link ?? 'No network. The QR code appears once this computer is back on one.';
+    // WKWebView on macOS has a share sheet; WebKitGTK on Linux doesn't.
+    share.hidden = !link || typeof navigator.share !== 'function';
+  };
+  tauri.event.listen('show_sharing', async () => {
+    await refresh();
+    overlay.hidden = false;
+    $('.done', overlay).focus();
+  });
+  // Sharing stopped, or moved to another network.
+  tauri.event.listen('sharing', () => !overlay.hidden && refresh());
+  share.addEventListener('click', () => navigator.share({ url: link }).catch(() => {})); // the user may dismiss the sheet
+  $('.stop', overlay).addEventListener('click', async () => {
+    await tauri.core.invoke('stop_sharing');
+    hide();
+  });
+  $('.done', overlay).addEventListener('click', hide);
+  overlay.addEventListener('click', (e) => e.target === overlay && hide());
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && hide());
+}
 </script>
 </body>
 </html>
