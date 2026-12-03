@@ -63,3 +63,11 @@ _Avoid_: Client (in prose)
 **Self-update**:
 The App replacing its own install with a newer GitHub release, checked against the release's `SHA256SUMS`, then restarting into it.
 _Avoid_: Upgrade, auto-update
+
+**Sharing**:
+The App serving its Inbox to other devices on the local network, through a secret link the user starts and stops from the menu bar.
+_Avoid_: Handoff, mirror, exposing
+
+**Remote**:
+A browser on another device that reached the App through the Sharing link. It answers, submits and closes Rounds as the App's window does.
+_Avoid_: Companion, client, phone (in identifiers)
