@@ -1,6 +1,6 @@
 # HTML Questions render in a sandboxed iframe
 
-A Question with `"format": "html"` shows its `body` as HTML, so an agent can ask about a diagram, a table, code or an image. The page renders it in an iframe sandboxed without `allow-scripts`, so an agent's HTML can't run code in the window, read other Rounds or call the App's commands. Text Questions (the default) are shown as they are, with line breaks kept.
+A Question with `"format": "html"` shows its `body` as HTML, so an agent can ask about a diagram, a table, code or an image. The page renders it in an iframe sandboxed without `allow-scripts`, so an agent's HTML can't run code in the window, read other Rounds or call the App's commands. Text Questions (the default) are shown as they are, with line breaks kept. In a Card in yap, the page renders them in a shadow root instead (ADR 0006).
 
 ## Considered Options
 

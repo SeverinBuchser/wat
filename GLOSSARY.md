@@ -75,3 +75,13 @@ _Avoid_: Handoff, mirror, exposing
 **Remote**:
 A browser on another device that reached the App through the Sharing link. It answers, submits and closes Rounds as the App's window does.
 _Avoid_: Companion, client, phone (in identifiers)
+
+## In yap
+
+**Card**:
+A Round shown in yap, the terminal app, as one of its Cards, through wat's Plugin. The App keeps the Round as it keeps every other, but leaves its window closed while the Card shows it.
+_Avoid_: Panel, embed, yap tab
+
+**Plugin**:
+wat's Plugin for yap: the page that draws a Card, and the Backend yap runs beside it, which is the `wat` binary passing the Card's calls to the App and the App's changes to the Card. `wat install-yap-plugin` installs it.
+_Avoid_: Extension, add-on, integration
