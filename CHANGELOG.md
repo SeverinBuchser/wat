@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/SeverinBuchser/wat/compare/v0.3.0...v0.4.0) (2026-12-10)
+
+
+### Features
+
+* answer Rounds in yap, through a Plugin ([b4053c4](https://github.com/SeverinBuchser/wat/commit/b4053c4d0c74b5ac6d47ffac0833f672ce7133e5)), closes [#12](https://github.com/SeverinBuchser/wat/issues/12)
+
 ## [0.3.0](https://github.com/SeverinBuchser/wat/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 
