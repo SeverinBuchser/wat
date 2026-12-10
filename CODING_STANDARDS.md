@@ -8,17 +8,17 @@ Read [`GLOSSARY.md`](GLOSSARY.md) and the ADRs in [`docs/adr/`](docs/adr/) first
 
 - **Logic lives in `wat-core`.** The `wat` crate is a thin Tauri shell: it shows what the core holds (`Inbox::rounds`, `Status::label`) and sends every user action straight back to it. If a function in `crates/wat` decides something about Rounds, Answers, the Inbox or Self-update, move it into the core and test it there ([ADR 0001](docs/adr/0001-tauri-shell-around-a-core-crate.md)).
 - **Only `crates/wat` depends on Tauri** (`tauri`, `tauri-build`, `tauri-plugin-notification`). The core has no UI dependency at all.
-- **The endpoints are the only ways in.** Agents reach the App through `server` and `client` in the core ([ADR 0002](docs/adr/0002-persistent-app-blocking-cli.md)). The window reaches it through the Tauri commands in `app.rs`, and Remotes through Sharing's listener in `sharing` ([ADR 0005](docs/adr/0005-answer-rounds-from-other-devices.md)). Both call the `Inbox` with the same commands and arguments. Don't add another path into the state.
-- **Keep the endpoints' checks.** The agents' endpoint answers only `127.0.0.1` and `localhost` hosts on its port and only JSON bodies, so web pages can't post Rounds. Sharing's listener answers only its own `Host`, takes only JSON bodies, needs the token's cookie for everything but the page, and opens a WebSocket only for its own `Origin`. Any new path gets the same checks.
+- **The endpoints are the only ways in.** Agents reach the App through `server` and `client` in the core ([ADR 0002](docs/adr/0002-persistent-app-blocking-cli.md)). The window reaches it through the Tauri commands in `app.rs`, Remotes through Sharing's listener in `sharing` ([ADR 0005](docs/adr/0005-answer-rounds-from-other-devices.md)), and a Card's Backend through the agents' endpoint's `/api/` ([ADR 0006](docs/adr/0006-answer-rounds-in-yap.md)). All call the `Inbox` with the same commands and arguments, the HTTP ones through `commands`. Don't add another path into the state.
+- **Keep the endpoints' checks.** The agents' endpoint answers only `127.0.0.1` and `localhost` hosts on its port and only JSON bodies, so web pages can't post Rounds, and opens its WebSocket only for requests without an `Origin`, so web pages can't follow the Inbox. Sharing's listener answers only its own `Host`, takes only JSON bodies, needs the token's cookie for everything but the page, and opens a WebSocket only for its own `Origin`. Any new path gets the same checks.
 - **The core is blocking.** There is no async runtime: HTTP goes through `ureq` and `tiny_http`, and each waiting Round holds its own thread. The App never blocks Tauri's main thread on the network.
 - **wat never launches agents.** Agents call the CLI, and the CLI stays agent-agnostic.
 - **Hold locks briefly.** `Notifier` callbacks run on a request's thread, outside the Inbox's lock: they must return quickly. Network calls happen outside any lock.
 
 ## The page
 
-- **`ui/index.html` stays one file with no build step and no framework**: plain HTML, CSS and JavaScript, loaded by Tauri as it is.
+- **`ui/index.html` stays one file with no build step and no framework**: plain HTML, CSS and JavaScript, loaded by Tauri as it is. `wat install-yap-plugin` cuts its last `<script>` out into the Card's `plugin.js`, so the page keeps all its code in that one element.
 - **The page renders and collects; the core validates.** Never trust the page's Answers: `check_answers` takes an approval's text from the Round, not from the page.
-- **HTML Questions stay sandboxed**: their iframe never gets `allow-scripts` ([ADR 0003](docs/adr/0003-html-questions-in-a-sandbox.md)).
+- **HTML Questions stay sandboxed**: their iframe never gets `allow-scripts` ([ADR 0003](docs/adr/0003-html-questions-in-a-sandbox.md)). In a Card, where yap allows no frames, they go in a shadow root, and yap's policy keeps their scripts from running ([ADR 0006](docs/adr/0006-answer-rounds-in-yap.md)).
 
 ## Domain language
 
@@ -69,7 +69,7 @@ Read [`GLOSSARY.md`](GLOSSARY.md) and the ADRs in [`docs/adr/`](docs/adr/) first
 - **Test through the seams, not through private functions.** There are no `#[cfg(test)]` unit tests: each behaviour is pinned through a public interface, in a crate's `tests/` folder.
   - **Seam A**: the core in-process (Rounds and Answers, the Inbox, settings, the update item), in `crates/wat-core/tests`.
   - **Seam B**: the CLI contract (what `wat` prints, its exit codes, that it blocks until the user acts), running the real binary against the core endpoint on a test port (`WAT_PORT`), in `crates/wat/tests`. Cover only what seam A can't.
-  - **Seam C**: the core at its HTTP boundaries: the agents' endpoint over real HTTP on `127.0.0.1`, and self-update against a `mockito` GitHub, in `crates/wat-core/tests`.
+  - **Seam C**: the core at its HTTP boundaries: the agents' endpoint over real HTTP on `127.0.0.1`, a Card's Backend talking to it and to yap through pipes, and self-update against a `mockito` GitHub, in `crates/wat-core/tests`.
   - **Seam D**: `install.sh` run as a process, in `packaging/install_test.sh`, against a `file://` copy of the Releases tree, a throwaway `HOME` and a fake `uname`.
   - **UI**: not automated yet. Keep the page thin enough that seams A to C pin what matters.
 - **Every test file opens with a `//!` line naming its seam** and what it covers: `//! Seam A: the Inbox of waiting Rounds, in-process.`

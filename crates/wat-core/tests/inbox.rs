@@ -106,3 +106,26 @@ fn an_agent_keeps_waiting_until_the_user_acts() {
     assert!(early.is_err(), "the agent got an ending before the user acted");
     let _ = inbox;
 }
+
+#[test]
+fn a_round_that_arrives_with_an_id_keeps_it() {
+    let inbox = Inbox::new();
+    let mut card = round(&["a"]);
+    card.id = "card-1".into();
+
+    let waiting = inbox.receive(card);
+
+    assert_eq!(waiting.round().id, "card-1");
+}
+
+#[test]
+fn a_round_whose_id_is_already_waiting_gets_a_fresh_one() {
+    let inbox = Inbox::new();
+    let mut card = round(&["a"]);
+    card.id = "card-1".into();
+    let _first = inbox.receive(card.clone());
+
+    let second = inbox.receive(card);
+
+    assert_ne!(second.round().id, "card-1");
+}

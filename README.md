@@ -139,6 +139,29 @@ live, with the same drafts as the window. Type on one device and the other follo
 - It listens on port 4778, or any free port if that one is taken, and only on the address
   of your computer's main network interface.
 
+### Answering in yap
+
+In a Terminal of [yap](https://github.com/SeverinBuchser/yap), a round opens as a Card in
+yap instead of in wat's window, once wat's Plugin for yap is installed:
+
+```sh
+wat install-yap-plugin       # yap shows the Plugin's command and asks first
+```
+
+Agents run `wat` as before, and read the same answers.
+
+- The app still keeps the round: it is in the menu bar's count, in the window's tabs and on
+  other devices, but the window doesn't open and nothing notifies. Answer wherever you like;
+  the first Submit wins, and the Card closes when the round ends elsewhere.
+- yap shows the agent as blocked on the Card. Closing the Card drops the round without
+  answering, as closing its tab does.
+- Quitting yap keeps the round: the window opens with it, and the Card comes back when yap
+  starts again. Stopping the agent with Ctrl+C leaves the Card open, as it leaves a tab.
+- Without the Plugin, or with a yap that can't open it, the window opens as usual.
+- `wat update` and the menu's **Install wat X.Y.Z** update an installed Plugin too.
+- HTML questions render without a frame in a Card, still without scripts, and load images
+  only as `data:` URLs.
+
 | Exit code | Meaning                                                                     |
 |-----------|-----------------------------------------------------------------------------|
 | 0         | Done: the answers as JSON on stdout, or `Abandoned: …` if the user closed the round. |
@@ -262,8 +285,8 @@ npm run build -- --no-bundle         # Linux: target/release/wat
 A release build must go through `npm run build` (the Tauri CLI), which embeds `ui/` in the binary. To install your own build on macOS, copy it over the installed one: `ditto target/release/bundle/macos/wat.app ~/Applications/wat.app`.
 
 ```
-ui/index.html                the page: renders rounds, collects answers
-crates/wat-core              rounds, the inbox, the agents' endpoint and its client, self-update
+ui/index.html                the page: renders rounds, collects answers; also yap's Card
+crates/wat-core              rounds, the inbox, the agents' endpoint and its client, the Card's Backend, self-update
 crates/wat                   the Tauri app (menu bar, window) and the CLI
 crates/wat-testkit           fixtures shared by the tests
 packaging/                   release packaging and the install script's tests

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, mpsc};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::round::{Answer, AnswerError, Answers, Draft, Round, check_answers};
 
@@ -42,7 +42,7 @@ pub enum DraftError {
 
 /// A change to the Inbox, sent to every subscriber in the order it happened, so each page can
 /// follow it: the window through Tauri events, and Remotes over WebSocket.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Change {
     /// The Round `round` joined the Inbox.
@@ -126,13 +126,17 @@ impl Inbox {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Adds `round` to the end of the Inbox under a fresh `id`, unique across restarts so that a
-    /// page never mistakes it for a Round it showed before.
+    /// Adds `round` to the end of the Inbox. It keeps its `id` when it has one that no waiting
+    /// Round has, as a Card's does: the CLI named it, to open the Card on it (ADR 0006). Otherwise
+    /// it gets a fresh `id`, unique across restarts so that a page never mistakes it for a Round
+    /// it showed before.
     pub fn receive(&self, mut round: Round) -> Waiting {
-        let ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
-        round.id = format!("{ms:x}-{}", self.next.fetch_add(1, Ordering::Relaxed));
-        let (reply, ending) = mpsc::channel();
         let mut state = self.state();
+        if round.id.is_empty() || state.at(&round.id).is_some() {
+            let ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+            round.id = format!("{ms:x}-{}", self.next.fetch_add(1, Ordering::Relaxed));
+        }
+        let (reply, ending) = mpsc::channel();
         state.pending.push(Pending { round: round.clone(), drafts: HashMap::new(), reply });
         state.announce(Change::RoundAdded { round: round.id.clone() });
         Waiting { round, ending }

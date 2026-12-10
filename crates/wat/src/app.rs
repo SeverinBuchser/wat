@@ -28,13 +28,10 @@ const BIND_RETRY: Duration = Duration::from_millis(100);
 /// says when there is none: soon enough that a Remote can scan the new QR code right away.
 const NETWORK_CHECK_INTERVAL: Duration = Duration::from_secs(5);
 
-/// The page, which Remotes load too (ADR 0005).
-const PAGE: &str = include_str!("../../../ui/index.html");
-
 /// Starts the app and runs it until the user quits.
 pub(crate) fn run() {
     let inbox = Arc::new(Inbox::new());
-    let sharing = Arc::new(Sharing::new(Sharing::file_from_env(), inbox.clone(), PAGE.to_owned()));
+    let sharing = Arc::new(Sharing::new(Sharing::file_from_env(), inbox.clone(), crate::PAGE.to_owned()));
     // Resolved now: on Linux `/proc/self/exe` names a replaced binary "(deleted)".
     let exe = std::env::current_exe().and_then(std::fs::canonicalize).ok();
     tauri::Builder::default()
@@ -228,6 +225,10 @@ fn clicked_update(app: &AppHandle) {
                 let Some(updater) = &update.updater else { return };
                 set_status(&app, Status::Installing(release.version.clone()));
                 let result = updater.install(&release).map_err(|e| e.to_string());
+                // The new `wat` brings its own Card, which yap must have before the App restarts.
+                if let (Ok(()), Ok(exe)) = (&result, std::env::current_exe().and_then(std::fs::canonicalize)) {
+                    crate::cli::refresh_yap_plugin(&exe);
+                }
                 set_status(&app, Status::after_install(release.version, result));
             });
         }

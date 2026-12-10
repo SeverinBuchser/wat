@@ -19,6 +19,11 @@ pub struct Round {
     /// Plain-text lead-in shown under the title.
     pub intro: Option<String>,
     pub questions: Vec<Question>,
+    /// Set by the CLI in a Terminal of yap, where a Card shows the Round: the App leaves its window
+    /// closed and doesn't notify, unless the CLI asks it to show the Round after all (ADR 0006).
+    /// Not part of the agent's file.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub card: bool,
     /// The terms of the agent's repo's Glossary, which the App explains on hover. The CLI fills it
     /// from `GLOSSARY.md`; it isn't part of the agent's file. Empty when the repo has none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use wat_core::client::{self, ClientError, Outcome};
 use wat_core::server::{Notifier, Server};
-use wat_core::{Answer, Inbox, Kind, Round};
+use wat_core::{Answer, Change, Inbox, Kind, Round};
 use wat_testkit::wait_until;
 
 const ROUND: &str = r#"{"title":"T","questions":[{"id":"a","title":"Pick?","suggestion":"yes"}]}"#;
@@ -164,4 +164,109 @@ fn without_terms_the_round_drops_a_glossary_the_agent_sent() {
     let sent = client::with_glossary(raw, &[]);
 
     assert!(!sent.contains("glossary"), "{sent}");
+}
+
+#[test]
+fn a_card_waits_in_the_inbox_without_the_app_showing_it() {
+    let running = start();
+    let body = client::with_card(ROUND, Some("card-1"));
+
+    let _agent = send(running.port, &body);
+
+    wait_until(Duration::from_secs(5), "the Round to wait", || running.inbox.rounds().first().map(|r| r.id.clone()));
+    assert_eq!(running.inbox.rounds()[0].id, "card-1");
+    assert!(running.app.arrived.lock().unwrap().is_empty(), "the app showed a Card's Round");
+}
+
+#[test]
+fn the_cli_can_ask_the_app_to_show_a_card_after_all() {
+    let running = start();
+    let _agent = send(running.port, &client::with_card(ROUND, Some("card-1")));
+    wait_until(Duration::from_secs(5), "the Round to wait", || running.inbox.rounds().first().map(|r| r.id.clone()));
+
+    client::show(running.port, "card-1").unwrap();
+
+    assert_eq!(arrived(&running.app), "card-1");
+}
+
+#[test]
+fn showing_a_round_that_is_not_waiting_is_refused() {
+    let running = start();
+
+    let shown = client::show(running.port, "gone");
+
+    assert!(matches!(shown, Err(ClientError::Refused(_))), "{shown:?}");
+}
+
+#[test]
+fn an_agents_file_can_name_neither_its_id_nor_a_card() {
+    let raw = r#"{"id":"mine","card":true,"questions":[]}"#;
+
+    let sent = client::with_card(raw, None);
+
+    let sent: serde_json::Value = serde_json::from_str(&sent).unwrap();
+    assert_eq!(sent.get("id"), None);
+    assert_eq!(sent.get("card"), None);
+}
+
+#[test]
+fn a_page_on_this_machine_can_save_a_draft_and_read_it_back() {
+    let running = start();
+    let _agent = send(running.port, ROUND);
+    let id = arrived(&running.app);
+    let draft = serde_json::json!({ "kind": "answer", "text": "maybe" });
+
+    client::call(running.port, "save_draft", &serde_json::json!({ "roundId": id, "questionId": "a", "draft": draft }))
+        .unwrap();
+
+    let drafts = client::call(running.port, "drafts", &serde_json::json!({ "roundId": id })).unwrap();
+    assert_eq!(drafts, serde_json::json!({ "a": draft }));
+}
+
+#[test]
+fn a_page_on_this_machine_can_submit_and_the_agent_gets_the_answers() {
+    let running = start();
+    let agent = send(running.port, ROUND);
+    let id = arrived(&running.app);
+
+    client::call(
+        running.port,
+        "submit",
+        &serde_json::json!({ "roundId": id, "answers": [{ "id": "a", "kind": "approved", "text": "" }] }),
+    )
+    .unwrap();
+
+    assert!(matches!(agent.join().unwrap(), Ok(Outcome::Answered(_))));
+}
+
+#[test]
+fn a_command_the_inbox_refuses_says_why() {
+    let running = start();
+
+    let refused = client::call(running.port, "submit", &serde_json::json!({ "roundId": "gone", "answers": [] }));
+
+    let Err(ClientError::Refused(message)) = refused else { panic!("not refused: {refused:?}") };
+    assert!(message.contains("no longer waiting"), "{message}");
+}
+
+#[test]
+fn a_page_on_this_machine_hears_each_change_to_the_inbox() {
+    let running = start();
+    let mut changes = client::changes(running.port).unwrap();
+
+    let _agent = send(running.port, ROUND);
+
+    let id = arrived(&running.app);
+    assert_eq!(changes.next(), Some(Change::RoundAdded { round: id }));
+}
+
+#[test]
+fn a_web_page_cant_follow_the_changes() {
+    let running = start();
+    let request = format!(
+        "GET /api/changes HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nOrigin: http://evil.example\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+        running.port
+    );
+
+    assert!(raw_status(running.port, &request).contains("403"));
 }

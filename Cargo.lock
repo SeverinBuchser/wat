@@ -4829,11 +4829,13 @@ name = "wat"
 version = "0.3.0"
 dependencies = [
  "anyhow",
+ "dirs 6.0.0",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-notification",
+ "tempfile",
  "wat-core",
  "wat-testkit",
 ]

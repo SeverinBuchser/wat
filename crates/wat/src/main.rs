@@ -15,6 +15,10 @@ fn main() {
     app::run();
 }
 
+/// The page: the window's, which Remotes load too (ADR 0005), and which a Card in yap shows
+/// (ADR 0006).
+const PAGE: &str = include_str!("../../../ui/index.html");
+
 /// The port the app listens on and the CLI connects to: `WAT_PORT` (for tests), else the usual one.
 fn port() -> u16 {
     std::env::var("WAT_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(wat_core::server::PORT)

@@ -92,6 +92,15 @@
   @media (hover: none) {
     .tab .close { visibility: visible; }
   }
+  /* A Card in yap (ADR 0006): yap's Theme's colours, which yap sets on the page's root, and no tab strip, since a Card shows
+     one Round and yap's own tab closes it. */
+  html.card {
+    --bg: var(--yap-background); --panel: var(--yap-raised); --line: var(--yap-border); --fg: var(--yap-text);
+    --muted: var(--yap-text-muted); --purple: var(--yap-accent); --green: var(--yap-success); --orange: var(--yap-warning);
+    --pink: var(--yap-highlight); --blue: var(--yap-info); --red: var(--yap-error);
+  }
+  html.card nav { display: none; }
+  html.card main { padding-top: 24px; }
 </style>
 </head>
 <body>
@@ -140,13 +149,13 @@
   </div>
 </template>
 
-<!-- Styles for an HTML Question's sandboxed iframe, which can't see the page's own styles. A template, so they don't apply here;
-     the frame gets the palette too.
+<!-- Styles for an HTML Question's sandboxed iframe, which can't see the page's own styles, or for its shadow root in a Card. A
+     template, so they don't apply here; the frame gets the palette too.
      The frame grows to its content, so it never scrolls vertically; wide content wraps or shrinks to fit instead of scrolling sideways. -->
 <template id="frame-style">
   <style>
     :root { overflow-y: hidden; }
-    body { margin: 0; background: var(--panel); color: var(--fg); font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; overflow-wrap: anywhere; }
+    body, :host { display: block; margin: 0; background: var(--panel); color: var(--fg); font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; overflow-wrap: anywhere; }
     a { color: var(--blue); }
     code, pre { font-family: ui-monospace, monospace; color: var(--green); }
     pre { white-space: pre-wrap; }
@@ -158,6 +167,9 @@
 </template>
 
 <script>
+// Whether the page is a Card in yap, which then gives it the global `yap`, its interface (ADR 0006). yap defines `yap` so
+// that the page can't declare it again.
+const inCard = 'yap' in window;
 const $ = (s, el = document) => el.querySelector(s);
 const main = $('#main'), footer = $('#footer'), submit = $('#submit'), tabs = $('#tabs'), empty = $('#empty');
 const CHIPS = { approved: '✓ approved', answer: '✓ answered', selected: '✓ selected' };
@@ -196,6 +208,7 @@ function select(v) {
     w.tab.setAttribute('aria-selected', w === v);
   }
   document.title = v?.round.title ? `wat · ${v.round.title}` : 'wat';
+  if (inCard && v) yap.setTitle(v.round.source || v.round.title || 'wat');
   paint();
   if (v) focusNext(v, -1);
 }
@@ -224,7 +237,8 @@ function matcher(glossary) {
 function mark(root, m) {
   if (!m || !root) return;
   const doc = root.ownerDocument, walk = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.parentElement.closest('textarea, button, script, style, .term') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    // A shadow root's own text has no parent element.
+    acceptNode: (n) => (n.parentElement?.closest('textarea, button, script, style, .term') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   const nodes = [];
   while (walk.nextNode()) nodes.push(walk.currentNode);
@@ -291,7 +305,17 @@ function open(r, drafts) {
 
     const body = $('.body', card);
     if (!q.body) body.remove();
-    else if (q.format === 'html') {
+    else if (q.format === 'html' && inCard) {
+      // yap removes the frames a Card's page adds, and its policy runs no script but the page's own, so a shadow root keeps
+      // the Question's styles apart and its scripts as inert as the frame does (ADR 0006).
+      const shadow = body.attachShadow({ mode: 'open' });
+      shadow.innerHTML = $('#frame-style').innerHTML + q.body;
+      body.style.whiteSpace = 'normal';
+      if (terms) {
+        mark(shadow, terms);
+        explain(shadow);
+      }
+    } else if (q.format === 'html') {
       const frame = document.createElement('iframe');
       // Rendered without scripts, but same-origin so we can size the frame to its content.
       frame.sandbox = 'allow-same-origin';
@@ -430,11 +454,20 @@ function focusNext(v, from) {
   submit.focus();
 }
 
-// The transport: the window calls the App through Tauri, and a Remote over HTTP and a WebSocket (ADR 0005). Both send the
-// same commands with the same arguments.
+// The transport: the window calls the App through Tauri, a Remote over HTTP and a WebSocket (ADR 0005), and a Card in yap
+// through its Backend, with `yap.send` and `receive` (ADR 0006). All send the same commands with the same arguments.
 const tauri = window.__TAURI__;
+const calls = new Map(); // a Card's calls waiting for their reply, by id
+let lastCall = 0;
 const call = tauri
   ? (command, args = {}) => tauri.core.invoke(command, args)
+  : inCard
+  ? (command, args = {}) =>
+      new Promise((resolve, reject) => {
+        const id = ++lastCall;
+        calls.set(id, { resolve, reject });
+        yap.send({ id, command, args });
+      })
   : async (command, args = {}) => {
       const res = await fetch('/api/' + command, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
       const body = await res.text();
@@ -498,7 +531,25 @@ if (tauri) {
   tauri.event.listen('change', (e) => changed(e.payload));
   load();
   sharing();
-} else remote();
+} else if (inCard) card();
+else remote();
+
+// A Card: one Round, whose Backend answers the page's calls and passes on the App's changes to it. When the Round ends,
+// the Backend ends, and yap closes the Card.
+function card() {
+  document.documentElement.classList.add('card');
+  yap.register({
+    open: () => load(),
+    receive(message) {
+      if (message.change) return changed(message.change);
+      const waiting = calls.get(message.reply);
+      if (!waiting) return;
+      calls.delete(message.reply);
+      if ('error' in message) waiting.reject(message.error);
+      else waiting.resolve(message.value);
+    },
+  });
+}
 
 // A Remote: swaps the token in the link for a cookie, then follows the App over a WebSocket, reconnecting when it drops.
 async function remote() {

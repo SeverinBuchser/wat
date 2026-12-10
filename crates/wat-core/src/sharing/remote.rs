@@ -15,8 +15,8 @@ use tungstenite::protocol::Role;
 use tungstenite::{Message, WebSocket};
 
 use super::SharingError;
+use crate::commands::{self, Args};
 use crate::inbox::{Change, Inbox};
-use crate::round::{Answer, Draft};
 
 /// The cookie a Remote gets for its token, so the token only travels once.
 const COOKIE: &str = "wat_sharing";
@@ -221,17 +221,21 @@ fn handle(mut request: Request, remote: &Remote) {
     if request.as_reader().take(MAX_BODY).read_to_string(&mut raw).is_err() {
         return respond(request, 400, "body must be UTF-8");
     }
-    let args = match serde_json::from_str::<Args>(&raw) {
-        Ok(args) => args,
-        Err(e) => return respond(request, 400, &e.to_string()),
-    };
     if path == "/api/session" {
-        return sign_in(request, remote, &args);
+        return match serde_json::from_str::<Session>(&raw) {
+            Ok(session) => sign_in(request, remote, &session),
+            Err(e) => respond(request, 400, &e.to_string()),
+        };
     }
     if !signed_in(&request, &remote.token) {
         return respond(request, 401, REFUSED);
     }
-    let (status, body) = answer(&path, args, &remote.inbox);
+    let args = match serde_json::from_str::<Args>(&raw) {
+        Ok(args) => args,
+        Err(e) => return respond(request, 400, &e.to_string()),
+    };
+    let command = path.strip_prefix("/api/").unwrap_or_default();
+    let (status, body) = commands::run(command, args, &remote.inbox);
     let json = Header::from_bytes("Content-Type", "application/json").expect("a valid header");
     let _ = request.respond(Response::from_string(body).with_status_code(status).with_header(json));
 }
@@ -241,53 +245,20 @@ fn respond(request: Request, status: u16, body: &str) {
     let _ = request.respond(Response::from_string(body).with_status_code(status));
 }
 
-/// The arguments of every API call, named as the window's Tauri commands name them, so the page
-/// sends the same ones either way.
-#[derive(Deserialize, Default)]
-#[serde(default, rename_all = "camelCase")]
-struct Args {
+/// What a Remote sends to sign in.
+#[derive(Deserialize)]
+struct Session {
     token: String,
-    round_id: String,
-    question_id: String,
-    draft: Option<Draft>,
-    answers: Vec<Answer>,
 }
 
 /// Swaps the token from the link for a cookie.
-fn sign_in(request: Request, remote: &Remote, args: &Args) {
-    if !same_token(&args.token, &remote.token) {
+fn sign_in(request: Request, remote: &Remote, session: &Session) {
+    if !same_token(&session.token, &remote.token) {
         return respond(request, 401, REFUSED);
     }
     let cookie = format!("{COOKIE}={}; Path=/; HttpOnly; SameSite=Strict", remote.token);
     let cookie = Header::from_bytes("Set-Cookie", cookie).expect("a valid header");
     let _ = request.respond(Response::empty(204).with_header(cookie));
-}
-
-/// Calls the Inbox as the window's Tauri command of the same name does, returning the status and
-/// the JSON body.
-fn answer(path: &str, args: Args, inbox: &Inbox) -> (u16, String) {
-    let refused = |e: &dyn std::fmt::Display| (409, json(&e.to_string()));
-    match path {
-        "/api/rounds" => (200, json(&inbox.rounds())),
-        "/api/drafts" => (200, json(&inbox.drafts(&args.round_id))),
-        "/api/save_draft" => match inbox.save_draft(&args.round_id, &args.question_id, args.draft) {
-            Ok(()) => (200, "null".to_owned()),
-            Err(e) => refused(&e),
-        },
-        "/api/submit" => match inbox.submit(&args.round_id, args.answers) {
-            Ok(_) => (200, "null".to_owned()),
-            Err(e) => refused(&e),
-        },
-        "/api/close_round" => {
-            inbox.close(&args.round_id);
-            (200, "null".to_owned())
-        }
-        _ => (404, json(&"not found")),
-    }
-}
-
-fn json(value: &impl serde::Serialize) -> String {
-    serde_json::to_string(value).expect("the Inbox's data serialises to JSON")
 }
 
 /// Upgrades the request to a WebSocket and sends the Remote every change to the Inbox until it
